@@ -204,6 +204,30 @@ class DetailResponse(BaseModel):
     missing_reason: str | None = None
 
 
+class TransactionShares(BaseModel):
+    age: list[float | None]
+    time: list[float | None]
+    weekday: list[float | None]
+
+
+class MarketArea(CurrentMetrics):
+    area_code: str
+    opened_store_count: int | None = None
+    closed_store_count: int | None = None
+    franchise_store_count: int | None = None
+    worker_count: int | None = None
+    resident_count: int | None = None
+    transaction_shares: TransactionShares | None = None
+    forecast_average_sales_change_pct: float | None = None
+    rent_sample_count: int = 0
+    rent_per_m2_krw: float | None = None
+
+
+class MarketOverviewResponse(BaseModel):
+    meta: Metadata
+    items: list[MarketArea]
+
+
 class CatalogResponse(BaseModel):
     items: list[Area]
     total: int

@@ -408,6 +408,70 @@
         }
       }
     },
+    "/api/v1/market/overview": {
+      "get": {
+        "tags": [
+          "analysis"
+        ],
+        "summary": "Market Overview",
+        "operationId": "market_overview_api_v1_market_overview_get",
+        "parameters": [
+          {
+            "name": "quarter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d{2}Q[1-4]$",
+              "default": "2026Q2",
+              "title": "Quarter"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOverviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
     "/api/v1/areas/{area_code}/analysis": {
       "get": {
         "tags": [
@@ -1359,6 +1423,25 @@
         ],
         "title": "ErrorResponse"
       },
+      "ExplanationAreaSummary": {
+        "properties": {
+          "area_code": {
+            "type": "string",
+            "title": "Area Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "area_code",
+          "text"
+        ],
+        "title": "ExplanationAreaSummary"
+      },
       "ExplanationBlock": {
         "properties": {
           "title": {
@@ -1405,6 +1488,13 @@
             },
             "type": "array",
             "title": "Caveats"
+          },
+          "area_summaries": {
+            "items": {
+              "$ref": "#/components/schemas/ExplanationAreaSummary"
+            },
+            "type": "array",
+            "title": "Area Summaries"
           }
         },
         "additionalProperties": false,
@@ -1761,6 +1851,248 @@
           "name"
         ],
         "title": "Industry"
+      },
+      "MarketArea": {
+        "properties": {
+          "total_sales_krw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Sales Krw"
+          },
+          "store_count": {
+            "type": "integer",
+            "title": "Store Count"
+          },
+          "transaction_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transaction Count"
+          },
+          "average_sales_krw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Sales Krw"
+          },
+          "transactions_per_store": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transactions Per Store"
+          },
+          "average_payment_krw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Payment Krw"
+          },
+          "sales_yoy_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sales Yoy Pct"
+          },
+          "stores_yoy_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stores Yoy Pct"
+          },
+          "average_sales_yoy_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Sales Yoy Pct"
+          },
+          "transactions_yoy_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transactions Yoy Pct"
+          },
+          "competition_type": {
+            "type": "string",
+            "title": "Competition Type"
+          },
+          "area_code": {
+            "type": "string",
+            "title": "Area Code"
+          },
+          "opened_store_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened Store Count"
+          },
+          "closed_store_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Store Count"
+          },
+          "franchise_store_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Franchise Store Count"
+          },
+          "worker_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Count"
+          },
+          "resident_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resident Count"
+          },
+          "transaction_shares": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionShares"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forecast_average_sales_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Average Sales Change Pct"
+          },
+          "rent_sample_count": {
+            "type": "integer",
+            "title": "Rent Sample Count",
+            "default": 0
+          },
+          "rent_per_m2_krw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Per M2 Krw"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_sales_krw",
+          "store_count",
+          "transaction_count",
+          "average_sales_krw",
+          "transactions_per_store",
+          "average_payment_krw",
+          "sales_yoy_pct",
+          "stores_yoy_pct",
+          "average_sales_yoy_pct",
+          "competition_type",
+          "area_code"
+        ],
+        "title": "MarketArea"
+      },
+      "MarketOverviewResponse": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Metadata"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketArea"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "items"
+        ],
+        "title": "MarketOverviewResponse"
       },
       "MenuItem": {
         "properties": {
@@ -2217,6 +2549,59 @@
           "observed_at"
         ],
         "title": "Store"
+      },
+      "TransactionShares": {
+        "properties": {
+          "age": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Age"
+          },
+          "time": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Time"
+          },
+          "weekday": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Weekday"
+          }
+        },
+        "type": "object",
+        "required": [
+          "age",
+          "time",
+          "weekday"
+        ],
+        "title": "TransactionShares"
       }
     }
   }

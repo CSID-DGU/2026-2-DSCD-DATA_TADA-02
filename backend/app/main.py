@@ -8,6 +8,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -18,7 +19,7 @@ from .db import Database
 from .explanations import ExplanationService
 from .schemas import (
     MAX_CANDIDATES, BrandMenuItem, CatalogResponse, ComparisonResponse, ConfigResponse,
-    DetailResponse, ErrorResponse, HealthResponse, ReadyResponse,
+    DetailResponse, ErrorResponse, HealthResponse, MarketOverviewResponse, ReadyResponse,
     ExplanationRequest, ExplanationResponse, QueryContext, Store,
 )
 from .telemetry import Metrics, event, request_id_var, span
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
                              500: {"model": ErrorResponse}})
     app.state.db = db
     app.state.metrics = metrics
+    app.add_middleware(GZipMiddleware, minimum_size=2048)
 
     def error_response(request, code, message, status):
         return JSONResponse(status_code=status, content={"error": {
@@ -144,6 +146,11 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
     def comparisons(query: QueryContext, service=Depends(analysis)):
         with span("analysis.compare"):
             return service.compare(query)
+
+    @app.get("/api/v1/market/overview", response_model=MarketOverviewResponse, tags=["analysis"])
+    def market_overview(quarter: Quarter = "2026Q2", service=Depends(analysis)):
+        with span("analysis.market_overview"):
+            return service.market_overview(quarter)
 
     @app.get("/api/v1/areas/{area_code}/analysis", response_model=DetailResponse, tags=["analysis"])
     def detail(area_code: str, quarter: Quarter = "2026Q2", service=Depends(analysis)):

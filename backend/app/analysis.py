@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from .db import Database
 from .schemas import (
     Area, ComparisonItem, ComparisonResponse, CurrentMetrics, DetailResponse,
-    Metadata, Observation, QueryContext, Store,
+    MarketArea, MarketOverviewResponse, Metadata, Observation, QueryContext, Store,
 )
 
 
@@ -39,6 +39,7 @@ class AnalysisService:
     def __init__(self, db: Database):
         self.db = db
         self.catalog = {a["code"]: a for a in db.areas()}
+        self._market: dict[str, MarketOverviewResponse] = {}
 
     def area(self, code: str) -> Area:
         if code not in self.catalog:
@@ -116,6 +117,38 @@ class AnalysisService:
             ComparisonItem(area=d.area, metrics=d.current, rentals=d.rentals, missing_reason=d.missing_reason, observations=d.observations)
             for d in details
         ])
+
+    def market_overview(self, quarter: str) -> MarketOverviewResponse:
+        # Published statistics are a fixed snapshot per quarter, so one computation serves every visitor.
+        if quarter not in self._market:
+            snapshots = self.db.snapshots(list(self.catalog), quarter)
+            details = [(self._detail(self.area(code), quarter, snapshot), snapshot.get("extras", {}))
+                       for code, snapshot in snapshots.items() if code in self.catalog]
+            details = [(d, extras) for d, extras in details if d.current is not None]
+            meta = details[0][0].meta if details else Metadata(data_version="demo-v1", quarter=quarter, data_mode=self.db.data_mode)
+            self._market[quarter] = MarketOverviewResponse(meta=meta, items=[
+                self._market_area(d, extras) for d, extras in sorted(details, key=lambda pair: pair[0].area.code)
+            ])
+        return self._market[quarter]
+
+    def _market_area(self, detail: DetailResponse, extras: dict) -> MarketArea:
+        by_quarter = {r.quarter: r for r in detail.observations}
+        rates = []
+        for point in detail.forecast.points if detail.forecast else []:
+            prior = by_quarter.get(f"{int(point.quarter[:4]) - 1}{point.quarter[4:]}")
+            rate = yoy(point.average_sales_krw, prior.average_sales_krw if prior else None)
+            if rate is not None:
+                rates.append(rate)
+        distribution = detail.demand.get("transactions")
+        samples = [r for r in detail.rentals if r.area_m2 and r.area_m2 > 0 and r.monthly_rent_krw is not None]
+        return MarketArea(
+            **detail.current.model_dump(), **extras, area_code=detail.area.code,
+            transaction_shares={key: [b.share_pct for b in getattr(distribution, key)] for key in ("age", "time", "weekday")}
+            if distribution else None,
+            forecast_average_sales_change_pct=sum(rates) / len(rates) if rates else None,
+            rent_sample_count=len(samples),
+            rent_per_m2_krw=divide(sum(r.monthly_rent_krw for r in samples), sum(r.area_m2 for r in samples)),
+        )
 
     def nearby(self, code: str, quarter: str, listing_id: str, radius_m: int):
         if self.db.remote:

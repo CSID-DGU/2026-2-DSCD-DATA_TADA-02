@@ -44,6 +44,7 @@
 | GET | `/api/v1/config` | 없음 | 업종, 연결 분기, 최대 후보 수, LLM 활성화 상태 |
 | GET | `/api/v1/areas` | 검색/구/동/페이지 query | 상권 위치 목록 |
 | POST | `/api/v1/comparisons` | 공통 분석 조건 | 후보별 현재 지표와 광고 조건 |
+| GET | `/api/v1/market/overview` | quarter | 자료가 있는 전체 상권의 맞춤 탐색용 요약 지표 |
 | GET | `/api/v1/areas/{area_code}/analysis` | 코드, quarter | 한 상권의 전체 상세 자료 |
 | GET | `/api/v1/areas/{area_code}/nearby-stores` | 기준 매물과 반경 | 거리 순 주변 점포 |
 | GET | `/api/v1/cafes/{store_id}/brand-menu` | 공단 점포 ID | 해당 브랜드가 공개한 메뉴 및 상품 |
@@ -106,6 +107,27 @@
 | competition_type | 두 원지표 변화 부호의 현재 조합 | 유형명, 자료 부족, 변화 없음/경계 |
 
 매출과 점포 수 증가가 (+,+)면 시장확장형, (+,-)면 매출개선형, (-,-)면 시장축소형, (-,+)면 경쟁압박형이다. 0은 별도 경계로 처리한다. 총매출 증가만으로 점포당 매출 증가를 단정하지 않는다.
+
+## 3-1. 전체 상권 요약
+
+`GET /api/v1/market/overview?quarter=2026Q2`
+
+- 용도: 고민 기반 맞춤 탐색 화면이 서울 전체 상권을 브라우저에서 정렬하도록 한 번에 내려준다. 비교 API의 5개 제한을 받지 않는다.
+- 아웃풋: `meta`, `items[]`. 기준 분기 카페 통계가 있는 상권만 상권 코드 순서로 포함한다. 이름과 좌표는 `/areas` 목록과 `area_code`로 합친다.
+- 항목: 비교 화면의 `metrics` 필드 전체와 아래 필드.
+
+| 필드 | 뜻과 계산 | 단위/결측 |
+| --- | --- | --- |
+| area_code | 상권 코드 | |
+| opened_store_count, closed_store_count, franchise_store_count | 같은 분기 카페 개업·폐업·프랜차이즈 점포 수 | 곳, 데모 자료는 null |
+| worker_count, resident_count | 같은 분기 상권 직장·상주 인구 | 명, 데모 자료는 null |
+| transaction_shares | 카페 거래 건수 구성비 `age[6]`, `time[6]`, `weekday[7]` (상세 수요 분포와 같은 순서) | %, 자료 없으면 null |
+| forecast_average_sales_change_pct | 향후 2분기 예측 점포당 평균 매출의 1년 전 같은 분기 대비 변화율 평균 | %, 예측 없으면 null |
+| rent_sample_count | 면적과 월세가 모두 있는 매물 수 | 건 |
+| rent_per_m2_krw | 그 매물의 월세 합계 ÷ 면적 합계 (임대료 비교의 전체 층 계산과 같음) | 원/㎡, 표본 없으면 null |
+
+- 캐시: 기준 분기 자료는 고정 스냅샷이므로 서버 프로세스 메모리에 분기별로 한 번 계산해 재사용한다. 자료를 다시 적재하면 서버를 재시작한다.
+- 응답 압축: 2KB 이상 응답은 클라이언트가 지원하면 gzip으로 보낸다.
 
 ## 4. 상권 상세
 
