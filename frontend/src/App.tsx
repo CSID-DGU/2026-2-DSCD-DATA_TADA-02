@@ -9,18 +9,17 @@ import Diagnose from './screens/Diagnose';
 import Report from './screens/Report';
 import Results from './screens/Results';
 import Start from './screens/Start';
-import { concernShort, quarterLabel } from './screens/shared';
+import { concernShort, quarterLabel, regionLabel } from './screens/shared';
 import type { Area, Config, MarketArea, MarketOverview } from './types';
 
 const FALLBACK_QUARTER = '2026Q2';
 
-function ProfileBar({ profile, onEdit }: { profile: Profile; onEdit: (step: DiagnoseStep) => void }) {
+function ProfileBar({ profile, region, onEdit }: { profile: Profile; region: string; onEdit: (step: DiagnoseStep) => void }) {
   const customers = customerLabel(profile);
   return <div className="profile-bar" aria-label="내 고민 요약">
     <span className="profile-title">내 고민</span>
     {profile.concerns.map((key, i) => <span className="profile-chip" key={key}><b>{i + 1}</b>{concernShort(key)}</span>)}
-    <span className="profile-chip plain">{profile.areas.length ? `직접 고른 상권 ${profile.areas.length}곳`
-      : profile.districts.length ? profile.districts.join('·') : '서울 전체'}</span>
+    <span className="profile-chip plain">{region}</span>
     {profile.concerns.includes('demand') && customers && <span className="profile-chip plain">{customers}</span>}
     {profile.concerns.includes('rent') && <span className="profile-chip plain">{profile.pyeong}평{profile.rentCap ? ` · 월 ${profile.rentCap}만 원 이하` : ''}</span>}
     <button type="button" className="link" onClick={() => onEdit('concerns')}>고민 바꾸기</button>
@@ -104,7 +103,7 @@ export default function App() {
         {state.picks.length > 0 && state.view !== 'compare' && <button className="basket-button" onClick={() => navigate({ view: 'compare' })}>
           비교함 <b>{state.picks.length}</b></button>}
       </div>
-      {showProfile && <div className="topbar-inner"><ProfileBar profile={state.profile} onEdit={editProfile} /></div>}
+      {showProfile && <div className="topbar-inner"><ProfileBar profile={state.profile} region={regionLabel(state.profile, code => districtByCode.get(code))} onEdit={editProfile} /></div>}
     </header>
 
     <main id="main" className={`page page-${state.view}`} tabIndex={-1}>

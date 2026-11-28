@@ -98,11 +98,16 @@ export function totalScore(scores, concerns) {
 
 /**
  * Percentiles use every Seoul area with at least MIN_STORES cafes so "상위 n%" keeps one meaning;
- * the area or district filter applies afterwards. Areas lacking data for the first concern follow the others.
+ * the region filter applies afterwards. A chosen district keeps all its areas unless some of them were picked,
+ * then only the picked ones. Areas lacking data for the first concern follow the others.
  */
 export function screenAreas(items, profile, districtByCode) {
-  const inScope = profile.areas.length ? code => profile.areas.includes(code)
-    : code => !profile.districts.length || profile.districts.includes(districtByCode.get(code));
+  const narrowed = new Set(profile.areas.map(code => districtByCode.get(code)));
+  const inScope = code => {
+    if (!profile.districts.length) return true;
+    const district = districtByCode.get(code);
+    return profile.districts.includes(district) && (!narrowed.has(district) || profile.areas.includes(code));
+  };
   const pool = items.filter(item => item.store_count >= MIN_STORES && item.average_sales_krw != null);
   const values = pool.map(item => indicators(item, profile));
   const ranks = Object.fromEntries(RANKED.map(key => [key, ranker(values.map(value => value[key]))]));

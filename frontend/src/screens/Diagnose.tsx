@@ -1,21 +1,21 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
-  AGE_OPTIONS, CONCERNS, DAY_OPTIONS, diagnoseSteps, MAX_CONCERNS, MIN_PICKED_AREAS, PEOPLE_OPTIONS, PYEONG_M2, TIME_OPTIONS, toggleConcern,
+  AGE_OPTIONS, CONCERNS, DAY_OPTIONS, diagnoseSteps, MAX_CONCERNS, PEOPLE_OPTIONS, PYEONG_M2, TIME_OPTIONS, toggleConcern,
   type DiagnoseStep, type Profile,
 } from '../concerns.mjs';
 import type { ScreenResult } from '../matching.mjs';
-import { PickMap, type MapPoint } from '../Maps';
+import { PickMap, type PickPoint } from '../Maps';
 import type { Area } from '../types';
 import { AreaSearch } from './shared';
 
-const QUESTIONS: Record<DiagnoseStep | 'pick', { title: string; help: string }> = {
+const QUESTIONS: Record<DiagnoseStep, { title: string; help: string }> = {
   concerns: { title: '카페 창업에서 가장 걱정되는 건 무엇인가요?', help: `최대 ${MAX_CONCERNS}개까지 고를 수 있어요. 먼저 누른 고민을 더 중요하게 반영해요.` },
-  region: { title: '어느 지역에서 찾아볼까요?', help: '여러 구를 고를 수 있어요. 고르지 않으면 서울 전체에서 찾아요.' },
-  pick: { title: '비교해 보고 싶은 상권을 골라 주세요', help: '구를 고르면 지도가 그 구로 좁혀져요. 고른 상권만 내 조건에 맞는 순서로 보여드려요.' },
+  region: { title: '어느 지역에서 찾아볼까요?', help: '여러 구를 고를 수 있어요. 고르지 않으면 서울 전체에서 찾아요. 구를 고르면 그 안에서 원하는 상권만 고를 수도 있어요.' },
   customers: { title: '어떤 손님이 많은 곳이면 좋을까요?', help: '생각해 둔 손님이 없으면 그대로 넘어가도 돼요. 카페 결제 데이터와 인구 데이터로 찾아요.' },
   budget: { title: '가게 크기와 월세 예산은 어느 정도인가요?', help: '수집된 임대 매물의 면적당 월세로 같은 평수의 예상 월세를 계산해요.' },
 };
 const RENT_CAPS = [200, 300, 500, 800];
+const PREVIEW_AREAS = 12;
 
 function toggle<T>(values: T[], value: T) {
   return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
@@ -28,26 +28,34 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () =>
 function AreaPicker({ profile, areas, byCode, onChange }: {
   profile: Profile; areas: Area[]; byCode: Map<string, ScreenResult>; onChange: (areas: string[]) => void;
 }) {
-  const pickable = useMemo(() => areas.filter(area => byCode.has(area.code)), [areas, byCode]);
-  const points = useMemo(() => pickable
-    .filter(area => !profile.districts.length || profile.districts.includes(area.district))
-    .map((area): MapPoint => ({ code: area.code, name: `${area.name} · 카페 ${byCode.get(area.code)!.item.store_count}곳`,
-      latitude: area.latitude, longitude: area.longitude })), [pickable, profile.districts, byCode]);
-  const nameOf = new Map(areas.map(area => [area.code, area.name]));
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const pickable = useMemo(() => areas
+    .filter(area => byCode.has(area.code) && profile.districts.includes(area.district))
+    .sort((a, b) => byCode.get(b.code)!.item.store_count - byCode.get(a.code)!.item.store_count), [areas, byCode, profile.districts]);
+  const points = useMemo(() => pickable.map((area): PickPoint => ({ code: area.code, name: area.name,
+    detail: `${area.administrative_dong} · 카페 ${byCode.get(area.code)!.item.store_count}곳`,
+    latitude: area.latitude, longitude: area.longitude, radius: area.radius_m })), [pickable, byCode]);
   const toggleArea = (code: string) => onChange(toggle(profile.areas, code));
-  if (!byCode.size) return <p className="loading" role="status"><span className="dot-loader" aria-hidden="true"><i /><i /><i /></span>고를 수 있는 상권을 불러오고 있어요.</p>;
+  if (!byCode.size) return <p className="loading" role="status"><span className="dot-loader" aria-hidden="true"><i /><i /><i /></span>구 안의 상권을 불러오고 있어요.</p>;
   return <div className="area-picker">
-    <AreaSearch key={profile.areas.length} areas={pickable} label="상권 이름으로 찾기" placeholder="상권 이름이나 동네로 검색 (예: 망원역, 연남동)"
+    {profile.districts.map(district => {
+      const inside = pickable.filter(area => area.district === district);
+      const picked = inside.filter(area => profile.areas.includes(area.code));
+      const open = expanded.includes(district);
+      const shown = open ? inside : inside.filter((area, i) => i < PREVIEW_AREAS || profile.areas.includes(area.code));
+      return <fieldset key={district} className="district-panel">
+        <legend>{district} <small>{picked.length ? `${picked.length}곳 고름` : '구 전체'}</small></legend>
+        <div className="chip-row">
+          <Chip pressed={!picked.length} onClick={() => onChange(profile.areas.filter(code => !picked.some(area => area.code === code)))}>전체</Chip>
+          {shown.map(area => <Chip key={area.code} pressed={profile.areas.includes(area.code)} onClick={() => toggleArea(area.code)}>{area.name}</Chip>)}
+          {inside.length > shown.length && <button type="button" className="link" onClick={() => setExpanded([...expanded, district])}>
+            {inside.length - shown.length}곳 더 보기</button>}
+        </div>
+      </fieldset>;
+    })}
+    <AreaSearch key={profile.areas.length} areas={pickable} label="고른 구 안에서 상권 이름으로 찾기" placeholder="상권 이름이나 동네로 검색 (예: 망원역, 연남동)"
       onPick={code => { if (!profile.areas.includes(code)) toggleArea(code); }} />
     <PickMap points={points} selected={profile.areas} onToggle={toggleArea} />
-    <div className="picked-areas" aria-live="polite">
-      <strong>고른 상권 {profile.areas.length}곳</strong>
-      {profile.areas.length < MIN_PICKED_AREAS && <span className="muted">{MIN_PICKED_AREAS}곳 이상 골라야 순서를 비교할 수 있어요.</span>}
-      <div className="chip-row">{profile.areas.map(code =>
-        <button type="button" key={code} className="chip" aria-pressed="true" aria-label={`${nameOf.get(code) ?? code} 빼기`}
-          onClick={() => toggleArea(code)}>{nameOf.get(code) ?? code} <small>×</small></button>)}
-      </div>
-    </div>
   </div>;
 }
 
@@ -55,14 +63,14 @@ export default function Diagnose({ step, profile, districts, areas, byCode, onCh
   step: string; profile: Profile; districts: string[]; areas: Area[]; byCode: Map<string, ScreenResult>;
   onChange: (profile: Profile) => void; onStep: (step: DiagnoseStep) => void; onFinish: () => void; onExit: () => void;
 }) {
-  const [picking, setPicking] = useState(profile.areas.length > 0);
   const steps = diagnoseSteps(profile);
   const current = steps.find(value => value === step) ?? 'concerns';
   const index = steps.indexOf(current);
   const last = index === steps.length - 1;
   const set = (patch: Partial<Profile>) => onChange({ ...profile, ...patch });
-  const question = current === 'region' && picking ? QUESTIONS.pick : QUESTIONS[current];
-  const blocked = !profile.concerns.length || (current === 'region' && picking && profile.areas.length < MIN_PICKED_AREAS);
+  const question = QUESTIONS[current];
+  const districtOf = useMemo(() => new Map(areas.map(area => [area.code, area.district])), [areas]);
+  const setDistricts = (next: string[]) => set({ districts: next, areas: profile.areas.filter(code => next.includes(districtOf.get(code) ?? '')) });
 
   return <div className="diagnose">
     <div className="progress" aria-label={`${steps.length}단계 중 ${index + 1}단계`}>
@@ -87,15 +95,11 @@ export default function Diagnose({ step, profile, districts, areas, byCode, onCh
     </div>}
 
     {current === 'region' && <div className="option-group">
-      <div className="segmented sub-tabs region-mode">
-        <button type="button" className={picking ? '' : 'active'} onClick={() => { setPicking(false); set({ areas: [] }); }}>구 단위로 찾기</button>
-        <button type="button" className={picking ? 'active' : ''} onClick={() => setPicking(true)}>상권 직접 고르기</button>
-      </div>
-      <Chip pressed={!profile.districts.length} onClick={() => set({ districts: [] })}>서울 전체</Chip>
+      <Chip pressed={!profile.districts.length} onClick={() => setDistricts([])}>서울 전체</Chip>
       <div className="chip-grid">{districts.map(district =>
-        <Chip key={district} pressed={profile.districts.includes(district)} onClick={() => set({ districts: toggle(profile.districts, district) })}>{district}</Chip>)}
+        <Chip key={district} pressed={profile.districts.includes(district)} onClick={() => setDistricts(toggle(profile.districts, district))}>{district}</Chip>)}
       </div>
-      {picking && <AreaPicker profile={profile} areas={areas} byCode={byCode} onChange={next => set({ areas: next })} />}
+      {profile.districts.length > 0 && <AreaPicker profile={profile} areas={areas} byCode={byCode} onChange={next => set({ areas: next })} />}
     </div>}
 
     {current === 'customers' && <div className="option-stack">
@@ -131,7 +135,7 @@ export default function Diagnose({ step, profile, districts, areas, byCode, onCh
 
     <div className="diagnose-nav">
       <button type="button" onClick={() => index ? onStep(steps[index - 1]) : onExit()}>{index ? '이전' : '처음으로'}</button>
-      <button type="button" className="primary" disabled={blocked}
+      <button type="button" className="primary" disabled={!profile.concerns.length}
         onClick={() => last ? onFinish() : onStep(steps[index + 1])}>{last ? '맞춤 후보 보기' : '다음'}</button>
     </div>
   </div>;

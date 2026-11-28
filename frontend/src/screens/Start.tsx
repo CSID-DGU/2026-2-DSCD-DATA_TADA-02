@@ -24,7 +24,7 @@ export default function Start({ areas, quarter, onStart, onOpenArea }: {
       <div className="hero-search">
         <AreaSearch areas={areas} onPick={onOpenArea} label="이미 생각해 둔 상권이 있나요?" placeholder="상권 이름이나 동네로 검색 (예: 성수역, 연남동)" />
         <p className="hero-search-hint">마음에 둔 상권이 여러 곳이면 <button type="button" className="link" onClick={onStart}>고민을 고른 뒤</button> 지역
-          단계에서 '상권 직접 고르기'로 그 상권들만 내 조건에 맞는 순서로 비교할 수 있어요.</p>
+          단계에서 구를 고르고 그 안의 상권만 골라 내 조건에 맞는 순서로 비교할 수 있어요.</p>
       </div>
     </section>
 

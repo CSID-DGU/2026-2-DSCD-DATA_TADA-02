@@ -35,15 +35,17 @@ test('areas with fewer than three cafes are excluded and districts filter after 
   assert.equal(mapo.ranked[0].percentiles.averageSales, all.byCode.get('d').percentiles.averageSales);
 });
 
-test('picked areas replace the district filter and keep Seoul-wide percentiles', () => {
+test('picked areas narrow only their own district and keep Seoul-wide percentiles', () => {
   const items = [
     area('a', { average_sales_krw: 10_000_000 }), area('b', { average_sales_krw: 20_000_000 }),
     area('c', { average_sales_krw: 30_000_000 }), area('d', { average_sales_krw: 40_000_000 }),
     area('small', { store_count: 2 }),
   ];
-  const picked = screenAreas(items, profile({ concerns: ['sales'], districts: ['마포구'], areas: ['a', 'c', 'small'] }), districts);
-  assert.deepEqual(picked.ranked.map(r => r.code), ['c', 'a']);
-  assert.equal(picked.ranked[0].percentiles.averageSales, 62.5);
+  const mixed = screenAreas(items, profile({ concerns: ['sales'], districts: ['강남구', '마포구'], areas: ['c'] }), districts);
+  assert.deepEqual(mixed.ranked.map(r => r.code), ['c', 'b', 'a']);
+  assert.equal(mixed.ranked[0].percentiles.averageSales, 62.5);
+  const stale = screenAreas(items, profile({ concerns: ['sales'], districts: ['마포구'], areas: ['a'] }), districts);
+  assert.deepEqual(stale.ranked.map(r => r.code), ['d', 'c']);
 });
 
 test('missing rent data is never scored as zero and follows areas that have it when rent is the first concern', () => {

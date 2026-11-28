@@ -70,22 +70,31 @@ export function ResultsMap({ ranked, others, active, onSelect }: {
   </div>;
 }
 
-const PICK_STYLE = {
-  off: { radius: 6, color: '#FFFFFF', weight: 1.5, fillColor: '#6B7684', fillOpacity: .9 },
-  on: { radius: 8, color: '#FFFFFF', weight: 2, fillColor: '#3182F6', fillOpacity: 1 },
+const ZONE_STYLE = {
+  off: { color: '#6B7684', weight: 1, fillColor: '#8B95A1', fillOpacity: .18 },
+  on: { color: '#3182F6', weight: 2, fillColor: '#3182F6', fillOpacity: .32 },
+};
+const CENTER_STYLE = {
+  off: { radius: 3, stroke: false, fillColor: '#6B7684', fillOpacity: 1 },
+  on: { radius: 4, stroke: false, fillColor: '#1B64DA', fillOpacity: 1 },
 };
 
+export type PickPoint = MapPoint & { radius: number; detail: string };
+type Zone = { point: PickPoint; card: string; zone: L.Circle; center: L.CircleMarker };
+const CARD = { className: 'zone-card', sticky: true };
+
 export function PickMap({ points, selected, onToggle }: {
-  points: MapPoint[]; selected: string[]; onToggle: (code: string) => void;
+  points: PickPoint[]; selected: string[]; onToggle: (code: string) => void;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
-  const markers = useRef(new Map<string, L.CircleMarker>());
+  const zones = useRef(new Map<string, Zone>());
   const toggle = useRef(onToggle);
+  const chosen = useRef(selected);
   const [tileError, setTileError] = useState(false);
 
-  useEffect(() => { toggle.current = onToggle; }, [onToggle]);
+  useEffect(() => { toggle.current = onToggle; chosen.current = selected; }, [onToggle, selected]);
 
   useEffect(() => {
     if (!element.current) return;
@@ -102,25 +111,42 @@ export function PickMap({ points, selected, onToggle }: {
     const map = mapRef.current, layer = layerRef.current;
     if (!map || !layer) return;
     layer.clearLayers();
-    markers.current.clear();
+    zones.current.clear();
     for (const point of points) {
-      markers.current.set(point.code, L.circleMarker([point.latitude, point.longitude], PICK_STYLE.off)
-        .bindTooltip(escape(point.name)).on('click', () => toggle.current(point.code)).addTo(layer));
+      const latLng: L.LatLngExpression = [point.latitude, point.longitude];
+      const card = `<strong>${escape(point.name)}</strong><span>${escape(point.detail)}</span>`;
+      const pick = () => toggle.current(point.code);
+      const zone = L.circle(latLng, { radius: point.radius, ...ZONE_STYLE.off }).bindTooltip(card, CARD);
+      const center = L.circleMarker(latLng, CENTER_STYLE.off);
+      zone.on('click', pick).on('mouseover', () => zone.setStyle({ weight: 3 }))
+        .on('mouseout', () => zone.setStyle({ weight: chosen.current.includes(point.code) ? ZONE_STYLE.on.weight : ZONE_STYLE.off.weight }));
+      center.on('click', pick);
+      layer.addLayer(zone).addLayer(center);
+      zones.current.set(point.code, { point, card, zone, center });
     }
     if (points.length) map.fitBounds(L.latLngBounds(points.map(p => [p.latitude, p.longitude])), { padding: [24, 24], maxZoom: 15 });
   }, [points]);
 
   useEffect(() => {
-    for (const [code, marker] of markers.current) {
+    for (const [code, { point, card, zone, center }] of zones.current) {
       const on = selected.includes(code);
-      marker.setStyle(on ? PICK_STYLE.on : PICK_STYLE.off);
-      if (on) marker.bringToFront();
+      zone.setStyle(on ? ZONE_STYLE.on : ZONE_STYLE.off);
+      center.setStyle(on ? CENTER_STYLE.on : CENTER_STYLE.off);
+      center.unbindTooltip();
+      if (on) {
+        center.bindTooltip(escape(point.name), { permanent: true, direction: 'top', offset: [0, -6], className: 'zone-label' });
+        zone.bringToFront(); center.bringToFront();
+      } else center.bindTooltip(card, CARD);
     }
   }, [points, selected]);
 
   return <div className="map-shell pick-map">
     <div ref={element} className="map-canvas" role="region" aria-label="상권 고르기 지도" />
-    <p className="map-caption">점을 누르면 고르거나 뺄 수 있어요. 파란 점이 고른 상권, 회색 점이 고를 수 있는 상권이에요. 카페가 {MIN_STORES}곳 이상이고 이번 분기 자료가 있는 상권만 보여요.</p>
+    <div className="map-caption pick-legend">
+      <span><i className="zone-swatch on" />고른 상권</span><span><i className="zone-swatch" />고를 수 있는 상권</span>
+      <p>원은 상권 넓이만큼 그린 대략적인 범위예요. 실제 경계와는 다를 수 있어요. 원을 누르면 고르거나 뺄 수 있어요.
+        카페가 {MIN_STORES}곳 이상이고 이번 분기 자료가 있는 상권만 보여요.</p>
+    </div>
     {tileError && <p role="status">배경지도를 불러오지 못했어요. 위 검색창으로 상권을 고를 수 있어요.</p>}
   </div>;
 }

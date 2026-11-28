@@ -30,7 +30,6 @@ export const PEOPLE_OPTIONS = [
 export const PYEONG_M2 = 3.305785;
 export const VIEWS = ['start', 'diagnose', 'results', 'compare', 'report'];
 export const DEFAULT_PYEONG = 20;
-export const MIN_PICKED_AREAS = 2;
 export const DEFAULT_PROFILE = { concerns: [], districts: [], areas: [], ages: [], times: [], days: 'any', people: 'any', pyeong: DEFAULT_PYEONG, rentCap: null };
 
 export function toggleConcern(concerns, key) {

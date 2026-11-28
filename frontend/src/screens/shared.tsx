@@ -7,6 +7,12 @@ export const quarterLabel = (quarter: string) => `${quarter.slice(0, 4)}년 ${qu
 export const concernShort = (key: ConcernKey) => CONCERNS.find(concern => concern.key === key)!.short;
 export const shownConcerns = (profile: Profile): ConcernKey[] => profile.concerns.length ? profile.concerns : CONCERNS.map(c => c.key);
 export const missingFirst = (result: ScreenResult, profile: Profile) => profile.concerns.length > 0 && result.scores[profile.concerns[0]] == null;
+export const regionLabel = (profile: Profile, districtOf: (code: string) => string | undefined) => profile.districts.length
+  ? profile.districts.map(district => {
+    const picked = profile.areas.filter(code => districtOf(code) === district).length;
+    return picked ? `${district} ${picked}곳` : district;
+  }).join('·')
+  : '서울 전체';
 export const matchValue = (result: ScreenResult | undefined, profile: Profile) => result && !missingFirst(result, profile) ? result.total : null;
 const shortWon = (krw: number) => krw >= 1e8 ? `${(krw / 1e8).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억` : `${Math.round(krw / 1e4).toLocaleString('ko-KR')}만`;
 export const wonRange = (low: number, high: number) => `${shortWon(low)}~${shortWon(high)} 원`;
