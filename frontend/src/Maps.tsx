@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { MIN_STORES } from './matching.mjs';
 import type { Area, Rental, Store } from './types';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -66,6 +67,61 @@ export function ResultsMap({ ranked, others, active, onSelect }: {
     <div ref={element} className="map-canvas" role="region" aria-label="맞춤 후보 상권 지도" />
     <p className="map-caption">번호는 내 조건에 맞는 순서, 회색 점은 같은 지역의 다른 상권이에요. 표시 위치는 상권 중심점이에요.</p>
     {tileError && <p role="status">배경지도를 불러오지 못했어요. 왼쪽 목록에서 후보를 볼 수 있어요.</p>}
+  </div>;
+}
+
+const PICK_STYLE = {
+  off: { radius: 6, color: '#FFFFFF', weight: 1.5, fillColor: '#6B7684', fillOpacity: .9 },
+  on: { radius: 8, color: '#FFFFFF', weight: 2, fillColor: '#3182F6', fillOpacity: 1 },
+};
+
+export function PickMap({ points, selected, onToggle }: {
+  points: MapPoint[]; selected: string[]; onToggle: (code: string) => void;
+}) {
+  const element = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+  const markers = useRef(new Map<string, L.CircleMarker>());
+  const toggle = useRef(onToggle);
+  const [tileError, setTileError] = useState(false);
+
+  useEffect(() => { toggle.current = onToggle; }, [onToggle]);
+
+  useEffect(() => {
+    if (!element.current) return;
+    const map = baseMap(element.current, [37.5665, 126.978], 11);
+    mapRef.current = map;
+    layerRef.current = L.layerGroup().addTo(map);
+    map.eachLayer(layer => { if (layer instanceof L.TileLayer) layer.on('tileerror', () => setTileError(true)); });
+    const resize = new ResizeObserver(() => map.invalidateSize());
+    resize.observe(element.current);
+    return () => { resize.disconnect(); map.remove(); mapRef.current = null; layerRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current, layer = layerRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+    markers.current.clear();
+    for (const point of points) {
+      markers.current.set(point.code, L.circleMarker([point.latitude, point.longitude], PICK_STYLE.off)
+        .bindTooltip(escape(point.name)).on('click', () => toggle.current(point.code)).addTo(layer));
+    }
+    if (points.length) map.fitBounds(L.latLngBounds(points.map(p => [p.latitude, p.longitude])), { padding: [24, 24], maxZoom: 15 });
+  }, [points]);
+
+  useEffect(() => {
+    for (const [code, marker] of markers.current) {
+      const on = selected.includes(code);
+      marker.setStyle(on ? PICK_STYLE.on : PICK_STYLE.off);
+      if (on) marker.bringToFront();
+    }
+  }, [points, selected]);
+
+  return <div className="map-shell pick-map">
+    <div ref={element} className="map-canvas" role="region" aria-label="상권 고르기 지도" />
+    <p className="map-caption">점을 누르면 고르거나 뺄 수 있어요. 파란 점이 고른 상권, 회색 점이 고를 수 있는 상권이에요. 카페가 {MIN_STORES}곳 이상이고 이번 분기 자료가 있는 상권만 보여요.</p>
+    {tileError && <p role="status">배경지도를 불러오지 못했어요. 위 검색창으로 상권을 고를 수 있어요.</p>}
   </div>;
 }
 

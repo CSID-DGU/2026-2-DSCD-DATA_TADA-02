@@ -98,9 +98,11 @@ export function totalScore(scores, concerns) {
 
 /**
  * Percentiles use every Seoul area with at least MIN_STORES cafes so "상위 n%" keeps one meaning;
- * the district filter applies afterwards. Areas lacking data for the first concern follow the others.
+ * the area or district filter applies afterwards. Areas lacking data for the first concern follow the others.
  */
 export function screenAreas(items, profile, districtByCode) {
+  const inScope = profile.areas.length ? code => profile.areas.includes(code)
+    : code => !profile.districts.length || profile.districts.includes(districtByCode.get(code));
   const pool = items.filter(item => item.store_count >= MIN_STORES && item.average_sales_krw != null);
   const values = pool.map(item => indicators(item, profile));
   const ranks = Object.fromEntries(RANKED.map(key => [key, ranker(values.map(value => value[key]))]));
@@ -112,7 +114,7 @@ export function screenAreas(items, profile, districtByCode) {
   });
   const first = profile.concerns[0];
   const ranked = results
-    .filter(result => result.total != null && (!profile.districts.length || profile.districts.includes(districtByCode.get(result.code))))
+    .filter(result => result.total != null && inScope(result.code))
     .sort((a, b) => Number(first != null && b.scores[first] != null) - Number(first != null && a.scores[first] != null)
       || b.total - a.total || b.values.averageSales - a.values.averageSales || a.code.localeCompare(b.code));
   return { poolSize: pool.length, excludedCount: items.length - pool.length, byCode: new Map(results.map(r => [r.code, r])), ranked };

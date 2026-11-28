@@ -2,6 +2,7 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import { CONCERNS, MAX_CONCERNS, type ConcernKey, type DiagnoseStep, type Profile } from '../concerns.mjs';
 import { cautions, MIN_RENT_SAMPLES, MIN_STORES, type ScreenResult } from '../matching.mjs';
 import { ResultsMap, type MapPoint } from '../Maps';
+import { MAX_CANDIDATES } from '../selection.mjs';
 import type { Area } from '../types';
 import { concernShort, InsightRow, MatchBar, matchValue, missingFirst, shownConcerns } from './shared';
 
@@ -48,15 +49,17 @@ function ResultCard({ result, rank, area, profile, quarter, picked, active, onTo
 }
 
 export default function Results({ ranked, poolSize, excludedCount, profile, areaByCode, quarter, picks, isDemo,
-  onTogglePick, onOpen, onEdit, onProfile }: {
+  onTogglePick, onOpen, onEdit, onProfile, onCompare }: {
   ranked: ScreenResult[]; poolSize: number; excludedCount: number; profile: Profile; areaByCode: Map<string, Area>;
   quarter: string; picks: string[]; isDemo: boolean;
   onTogglePick: (code: string) => void; onOpen: (code: string) => void; onEdit: (step: DiagnoseStep) => void; onProfile: (profile: Profile) => void;
+  onCompare: (codes: string[]) => void;
 }) {
   const [limit, setLimit] = useState(PAGE);
   const [active, setActive] = useState('');
   const visible = ranked.slice(0, limit);
   const regionLabel = profile.districts.length ? profile.districts.join('·') : '서울 전체';
+  const picked = profile.areas.length;
   const concernText = profile.concerns.map(concernShort).join('·');
   const points = useMemo(() => {
     const toPoint = (result: ScreenResult, rank?: number): MapPoint | null => {
@@ -77,13 +80,24 @@ export default function Results({ ranked, poolSize, excludedCount, profile, area
 
   return <div className="results">
     <header className="results-head">
-      <p className="eyebrow">{regionLabel}에서 찾은 결과</p>
-      <h1><em>{concernText}</em> 고민에 맞춰 찾은 상권</h1>
-      <p className="muted">카페가 {MIN_STORES}곳 이상인 서울 상권 {poolSize.toLocaleString('ko-KR')}곳의 데이터를 비교해 {regionLabel} {ranked.length.toLocaleString('ko-KR')}곳을
-        내 조건에 맞는 순서로 보여드려요. 추천이 아니라 먼저 살펴볼 순서예요.</p>
+      {picked ? <>
+        <p className="eyebrow">직접 고른 상권 {picked}곳</p>
+        <h1><em>{concernText}</em> 고민으로 본 고른 상권 순서</h1>
+        <p className="muted">고르신 상권을 카페가 {MIN_STORES}곳 이상인 서울 상권 {poolSize.toLocaleString('ko-KR')}곳과 같은 기준으로 계산해
+          내 조건에 맞는 순서로 보여드려요. 추천이 아니라 먼저 살펴볼 순서예요.
+          {picked > ranked.length && ` 고르신 상권 중 ${picked - ranked.length}곳은 이번 분기 자료가 부족해 순서에서 빠졌어요.`}</p>
+        {ranked.length > 1 && <button type="button" className="primary compare-picked"
+          onClick={() => onCompare(ranked.slice(0, MAX_CANDIDATES).map(r => r.code))}>
+          {ranked.length > MAX_CANDIDATES ? `순서대로 ${MAX_CANDIDATES}곳 바로 비교하기` : `고른 ${ranked.length}곳 바로 비교하기`}</button>}
+      </> : <>
+        <p className="eyebrow">{regionLabel}에서 찾은 결과</p>
+        <h1><em>{concernText}</em> 고민에 맞춰 찾은 상권</h1>
+        <p className="muted">카페가 {MIN_STORES}곳 이상인 서울 상권 {poolSize.toLocaleString('ko-KR')}곳의 데이터를 비교해 {regionLabel} {ranked.length.toLocaleString('ko-KR')}곳을
+          내 조건에 맞는 순서로 보여드려요. 추천이 아니라 먼저 살펴볼 순서예요.</p>
+      </>}
       <div className="results-tools">
         <PriorityEditor profile={profile} onProfile={onProfile} />
-        <button type="button" className="link" onClick={() => onEdit('region')}>지역 바꾸기</button>
+        <button type="button" className="link" onClick={() => onEdit('region')}>{picked ? '상권 다시 고르기' : '지역 바꾸기'}</button>
         {profile.concerns.includes('demand') && <button type="button" className="link" onClick={() => onEdit('customers')}>손님 조건 바꾸기</button>}
         {profile.concerns.includes('rent') && <button type="button" className="link" onClick={() => onEdit('budget')}>평수·예산 바꾸기</button>}
       </div>
@@ -109,8 +123,8 @@ export default function Results({ ranked, poolSize, excludedCount, profile, area
       <ResultsMap ranked={points.ranked} others={points.others} active={active} onSelect={selectOnMap} />
     </div> : <div className="empty panel">
       <h2>조건에 맞는 상권이 없어요</h2>
-      <p>고르신 지역에 카페가 {MIN_STORES}곳 이상이면서 이번 분기 자료가 있는 상권이 없어요.</p>
-      <button type="button" className="primary" onClick={() => onProfile({ ...profile, districts: [] })}>서울 전체로 넓히기</button>
+      <p>고르신 {picked ? '상권' : '지역'}에 카페가 {MIN_STORES}곳 이상이면서 이번 분기 자료가 있는 상권이 없어요.</p>
+      <button type="button" className="primary" onClick={() => onProfile({ ...profile, districts: [], areas: [] })}>서울 전체로 넓히기</button>
     </div>}
 
     <details className="panel method">

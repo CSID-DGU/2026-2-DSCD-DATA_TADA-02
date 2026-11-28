@@ -19,7 +19,8 @@ function ProfileBar({ profile, onEdit }: { profile: Profile; onEdit: (step: Diag
   return <div className="profile-bar" aria-label="내 고민 요약">
     <span className="profile-title">내 고민</span>
     {profile.concerns.map((key, i) => <span className="profile-chip" key={key}><b>{i + 1}</b>{concernShort(key)}</span>)}
-    <span className="profile-chip plain">{profile.districts.length ? profile.districts.join('·') : '서울 전체'}</span>
+    <span className="profile-chip plain">{profile.areas.length ? `직접 고른 상권 ${profile.areas.length}곳`
+      : profile.districts.length ? profile.districts.join('·') : '서울 전체'}</span>
     {profile.concerns.includes('demand') && customers && <span className="profile-chip plain">{customers}</span>}
     {profile.concerns.includes('rent') && <span className="profile-chip plain">{profile.pyeong}평{profile.rentCap ? ` · 월 ${profile.rentCap}만 원 이하` : ''}</span>}
     <button type="button" className="link" onClick={() => onEdit('concerns')}>고민 바꾸기</button>
@@ -111,7 +112,7 @@ export default function App() {
       {notice && <div role="alert" className="notice alert toast">{notice} <button className="link" onClick={() => setNotice('')}>닫기</button></div>}
       {state.view === 'start' && <Start areas={areas} quarter={quarter}
         onStart={() => navigate({ view: 'diagnose', step: 'concerns' })} onOpenArea={code => navigate({ view: 'report', area: code })} />}
-      {state.view === 'diagnose' && <Diagnose step={state.step} profile={state.profile} districts={districts}
+      {state.view === 'diagnose' && <Diagnose step={state.step} profile={state.profile} districts={districts} areas={areas} byCode={screening.byCode}
         onChange={updateProfile} onStep={step => navigate({ step })} onFinish={() => navigate({ view: 'results' })}
         onExit={() => navigate({ view: 'start' })} />}
       {state.view === 'results' && (marketLoading ? <p role="status" className="panel">서울 상권 데이터를 비교하고 있어요.</p>
@@ -119,7 +120,8 @@ export default function App() {
           <button className="primary" onClick={() => navigate({ view: 'diagnose', step: 'concerns', profile: DEFAULT_PROFILE })}>고민 고르기</button></div>
         : <Results ranked={screening.ranked} poolSize={screening.poolSize} excludedCount={screening.excludedCount}
           profile={state.profile} areaByCode={areaByCode} quarter={quarter} picks={state.picks} isDemo={isDemo}
-          onTogglePick={togglePick} onOpen={openReport} onEdit={editProfile} onProfile={updateProfile} />)}
+          onTogglePick={togglePick} onOpen={openReport} onEdit={editProfile} onProfile={updateProfile}
+          onCompare={codes => navigate({ view: 'compare', picks: codes })} />)}
       {state.view === 'compare' && (marketLoading ? <p role="status" className="panel">서울 상권 데이터를 비교하고 있어요.</p>
         : <Compare codes={state.picks} byCode={screening.byCode} areaByCode={areaByCode} marketByCode={marketByCode}
           profile={state.profile} quarter={quarter} config={config} onOpen={openReport}

@@ -30,7 +30,8 @@ export const PEOPLE_OPTIONS = [
 export const PYEONG_M2 = 3.305785;
 export const VIEWS = ['start', 'diagnose', 'results', 'compare', 'report'];
 export const DEFAULT_PYEONG = 20;
-export const DEFAULT_PROFILE = { concerns: [], districts: [], ages: [], times: [], days: 'any', people: 'any', pyeong: DEFAULT_PYEONG, rentCap: null };
+export const MIN_PICKED_AREAS = 2;
+export const DEFAULT_PROFILE = { concerns: [], districts: [], areas: [], ages: [], times: [], days: 'any', people: 'any', pyeong: DEFAULT_PYEONG, rentCap: null };
 
 export function toggleConcern(concerns, key) {
   if (concerns.includes(key)) return concerns.filter(value => value !== key);
@@ -58,6 +59,7 @@ export function parseState(hash) {
     profile: {
       concerns: [...new Set(list(params.get('c')).filter(key => CONCERN_KEYS.includes(key)))].slice(0, MAX_CONCERNS),
       districts: [...new Set(list(params.get('d')))],
+      areas: [...new Set(list(params.get('ar')))],
       ages: indexes(params.get('a'), AGE_OPTIONS.length),
       times: indexes(params.get('t'), 6).filter(index => TIME_OPTIONS.some(option => option.index === index)),
       days: DAY_OPTIONS.some(option => option.key === days) ? days : 'any',
@@ -75,6 +77,7 @@ export function serializeState({ view, step, profile, picks, area }) {
   if (view === 'diagnose') params.set('s', step);
   if (profile.concerns.length) params.set('c', profile.concerns.join(','));
   if (profile.districts.length) params.set('d', profile.districts.join(','));
+  if (profile.areas.length) params.set('ar', profile.areas.join(','));
   if (profile.ages.length) params.set('a', profile.ages.join(','));
   if (profile.times.length) params.set('t', profile.times.join(','));
   if (profile.days !== 'any') params.set('w', profile.days);

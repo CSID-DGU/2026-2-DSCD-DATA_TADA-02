@@ -2,7 +2,7 @@ export type ConcernKey = 'sales' | 'competition' | 'demand' | 'rent' | 'outlook'
 export type View = 'start' | 'diagnose' | 'results' | 'compare' | 'report';
 export type DiagnoseStep = 'concerns' | 'region' | 'customers' | 'budget';
 export type Profile = {
-  concerns: ConcernKey[]; districts: string[]; ages: number[]; times: number[];
+  concerns: ConcernKey[]; districts: string[]; areas: string[]; ages: number[]; times: number[];
   days: 'any' | 'weekday' | 'weekend'; people: 'any' | 'workers' | 'residents'; pyeong: number; rentCap: number | null;
 };
 export type AppState = { view: View; step: string; profile: Profile; picks: string[]; area: string };
@@ -16,6 +16,7 @@ export const PEOPLE_OPTIONS: { key: Profile['people']; label: string }[];
 export const PYEONG_M2: number;
 export const VIEWS: View[];
 export const DEFAULT_PYEONG: number;
+export const MIN_PICKED_AREAS: number;
 export const DEFAULT_PROFILE: Profile;
 export function toggleConcern(concerns: ConcernKey[], key: ConcernKey): ConcernKey[];
 export function diagnoseSteps(profile: Profile): DiagnoseStep[];

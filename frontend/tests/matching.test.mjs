@@ -35,6 +35,17 @@ test('areas with fewer than three cafes are excluded and districts filter after 
   assert.equal(mapo.ranked[0].percentiles.averageSales, all.byCode.get('d').percentiles.averageSales);
 });
 
+test('picked areas replace the district filter and keep Seoul-wide percentiles', () => {
+  const items = [
+    area('a', { average_sales_krw: 10_000_000 }), area('b', { average_sales_krw: 20_000_000 }),
+    area('c', { average_sales_krw: 30_000_000 }), area('d', { average_sales_krw: 40_000_000 }),
+    area('small', { store_count: 2 }),
+  ];
+  const picked = screenAreas(items, profile({ concerns: ['sales'], districts: ['마포구'], areas: ['a', 'c', 'small'] }), districts);
+  assert.deepEqual(picked.ranked.map(r => r.code), ['c', 'a']);
+  assert.equal(picked.ranked[0].percentiles.averageSales, 62.5);
+});
+
 test('missing rent data is never scored as zero and follows areas that have it when rent is the first concern', () => {
   const items = [
     area('a', { rent_sample_count: 2, average_sales_krw: 90_000_000 }),
@@ -93,7 +104,7 @@ test('concern selection keeps press order and stops at three', () => {
 
 test('URL state round-trips and drops invalid values', () => {
   const state = { view: 'results', step: 'concerns', picks: ['3120052'], area: '',
-    profile: profile({ concerns: ['rent', 'sales'], districts: ['마포구'], ages: [2], times: [2, 4], days: 'weekday', people: 'workers', pyeong: 15, rentCap: 250 }) };
+    profile: profile({ concerns: ['rent', 'sales'], districts: ['마포구'], areas: ['3120052', '3120053'], ages: [2], times: [2, 4], days: 'weekday', people: 'workers', pyeong: 15, rentCap: 250 }) };
   assert.deepEqual(parseState(serializeState(state)), state);
   const parsed = parseState('#v=nope&c=sales,bogus,sales&a=9,1&t=0,2&w=x&py=-3');
   assert.equal(parsed.view, 'start');

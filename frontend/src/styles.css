@@ -124,6 +124,8 @@ button[aria-pressed=true]:not(.chip, .concern-card, .rental-name, .link) { backg
 .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin: 32px 0 40px; }
 .hero-actions .muted { font-size: 14px; }
 .hero-search { padding: 24px; background: white; border-radius: 20px; }
+.hero-search-hint { margin: 12px 0 0; font-size: 14px; color: var(--grey-600); }
+.hero-search-hint .link { padding: 0 2px; }
 .area-search { position: relative; }
 .area-search label { display: block; font-weight: 600; font-size: 17px; margin-bottom: 12px; }
 .area-search input { width: 100%; }
@@ -172,7 +174,13 @@ button[aria-pressed=true]:not(.chip, .concern-card, .rental-name, .link) { backg
 .concern-card[aria-pressed=true] { background: var(--blue-50); box-shadow: inset 0 0 0 1.5px var(--blue-500); }
 .concern-card[aria-pressed=true] .concern-order { background: var(--blue-500); box-shadow: none; }
 .option-group, .option-stack { display: grid; gap: 28px; }
-.option-group > .chip { justify-self: start; }
+.option-group > .chip, .option-group > .region-mode { justify-self: start; }
+.region-mode { margin-bottom: 0; }
+.area-picker { display: grid; gap: 16px; }
+.pick-map .map-canvas { height: 380px; }
+.picked-areas { display: grid; gap: 8px; }
+.picked-areas > strong { font-size: 17px; font-weight: 600; }
+.picked-areas > .muted { font-size: 14px; }
 .chip-grid, .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 34px; height: 34px; border-radius: 999px; padding: 0 14px; background: white; box-shadow: inset 0 0 0 1px var(--grey-200); font-size: 14px; font-weight: 500; color: var(--grey-800); }
 .chip:hover:not(:disabled) { background: var(--grey-50); }
@@ -217,6 +225,7 @@ button[aria-pressed=true]:not(.chip, .concern-card, .rental-name, .link) { backg
 .results-head { margin-bottom: 20px; }
 .results-head h1 em { font-style: normal; color: var(--blue-500); }
 .results-head > p.muted { max-width: 760px; }
+.compare-picked { margin-top: 16px; }
 .results-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; }
 .priority-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .priority-chip { display: inline-flex; align-items: center; gap: 2px; height: 34px; padding: 0 4px 0 14px; border-radius: 999px; background: var(--grey-900); color: white; font-size: 14px; font-weight: 600; }
