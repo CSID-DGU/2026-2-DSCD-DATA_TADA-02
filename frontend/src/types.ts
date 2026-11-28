@@ -41,6 +41,13 @@ export type MarketArea = Metrics & {
   worker_count: number | null; resident_count: number | null;
   transaction_shares: { age: (number | null)[]; time: (number | null)[]; weekday: (number | null)[] } | null;
   forecast_average_sales_change_pct: number | null; rent_sample_count: number; rent_per_m2_krw: number | null;
+  annual_outlook: AnnualOutlook | null;
+};
+export type AnnualOutlook = {
+  start_quarter: string; end_quarter: string; group: string; sample_count: number;
+  last_year_sales_krw: number; sales_low_krw: number; sales_high_krw: number;
+  last_year_average_sales_krw: number; average_low_krw: number; average_high_krw: number;
+  coverage_pct: number; average_coverage_pct: number;
 };
 export type MarketOverview = { meta: Meta; items: MarketArea[] };
 export type AreaSummary = { area_code: string; text: string };

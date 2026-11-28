@@ -8,8 +8,8 @@ import { LocationMap, type LocationPoint } from '../Maps';
 import { cautions, concernInsight, fieldChecklist, grade, type ScreenResult } from '../matching.mjs';
 import SalesDetail from '../SalesDetail';
 import { useDetailCommentary, type DetailTab } from '../useComparisonCommentary';
-import type { Area, Config, Detail, MarketArea, Rental, Store } from '../types';
-import { concernShort, InsightRow, MatchBar, matchValue, quarterLabel, shownConcerns } from './shared';
+import type { AnnualOutlook, Area, Config, Detail, MarketArea, Rental, Store } from '../types';
+import { concernShort, InsightRow, MatchBar, matchValue, quarterLabel, shownConcerns, wonRange, wonShort } from './shared';
 
 type Section = 'sales' | 'competition' | 'customers' | 'rent';
 const SECTION_OF: Record<ConcernKey, Section> = { sales: 'sales', outlook: 'sales', competition: 'competition', demand: 'customers', rent: 'rent' };
@@ -18,6 +18,24 @@ const NO_STORES: Store[] = [];
 const number = (value: number | null | undefined, digits = 0) => value == null ? '자료 없음' : value.toLocaleString('ko-KR', { maximumFractionDigits: digits });
 const signed = (value: number | null | undefined) => value == null ? '비교 자료 없음' : `${value > 0 ? '+' : ''}${number(value, 1)}%`;
 const listingMoney = (value: number | null) => value == null ? '미확보' : value % 10000 === 0 ? `${number(value / 10000)}만 원` : `${number(value)}원`;
+
+function AnnualOutlookCard({ outlook }: { outlook: AnnualOutlook }) {
+  const rows = [
+    ['상권 카페 전체', outlook.last_year_sales_krw, outlook.sales_low_krw, outlook.sales_high_krw],
+    ['카페 한 곳', outlook.last_year_average_sales_krw, outlook.average_low_krw, outlook.average_high_krw],
+  ] as const;
+  return <div className="panel annual-outlook">
+    <h3>앞으로 1년 매출 범위 <small>{quarterLabel(outlook.start_quarter)}~{quarterLabel(outlook.end_quarter)} 합계</small></h3>
+    <ul>{rows.map(([label, last, low, high]) => <li key={label}>
+      <span>{label}</span>
+      <strong>{wonRange(low, high)}</strong>
+      <small>지난 1년 {wonShort(last)} 대비 {signed((low / last - 1) * 100)} ~ {signed((high / last - 1) * 100)}</small>
+    </li>)}</ul>
+    <p className="muted small">지난 1년 합계에 {outlook.group} 상권들의 과거 1년 변화 폭을 적용한 80% 범위예요.
+      같은 방식으로 과거에 잡은 범위에 실제 1년 매출이 상권 전체 {number(outlook.coverage_pct)}%, 카페 한 곳 {number(outlook.average_coverage_pct)}% 들어왔어요.
+      분기별 예측이 아니고 상권 평균이라 개별 가게 매출과 달라요.</p>
+  </div>;
+}
 
 function ReportSection({ id, title, question, lead, children, ai }: {
   id: string; title: string; question: string; lead?: string[]; children: ReactNode; ai?: ReactNode;
@@ -139,7 +157,10 @@ export default function Report({ area, result, market, profile, quarter, config,
     const current = detail.current;
     if (section === 'sales') return <ReportSection key={section} id="report-sales" title="매출 흐름과 전망"
       question={'"매출이 충분히 나올까? 앞으로도 괜찮을까?"'} lead={[insight('sales'), insight('outlook')].filter((t): t is string => !!t)} ai={aiPanel('sales')}>
-      {current ? <SalesDetail detail={detail} current={current} recent={recent} setRecent={setRecent} /> : <p className="panel">{detail.missing_reason}</p>}
+      {current ? <>
+        <SalesDetail detail={detail} current={current} recent={recent} setRecent={setRecent} />
+        {market?.annual_outlook && <AnnualOutlookCard outlook={market.annual_outlook} />}
+      </> : <p className="panel">{detail.missing_reason}</p>}
     </ReportSection>;
     if (section === 'competition') return <ReportSection key={section} id="report-competition" title="경쟁 상황"
       question={'"경쟁 카페가 너무 많지 않을까?"'} lead={[insight('competition')].filter((t): t is string => !!t)}>

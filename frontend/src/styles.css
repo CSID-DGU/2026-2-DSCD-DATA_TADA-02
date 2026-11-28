@@ -337,6 +337,14 @@ button[aria-pressed=true]:not(.chip, .concern-card, .rental-name, .link) { backg
 .competition-axis span:last-child { color: var(--blue-500); }
 .sales-point-label, .sales-history-label { font-size: 12px; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
 .sales-point-label { font-weight: 700; }
+.annual-outlook { margin-top: 12px; }
+.annual-outlook h3 small { font-size: 13px; font-weight: 500; color: var(--grey-500); margin-left: 6px; }
+.annual-outlook ul { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.annual-outlook li { display: grid; gap: 4px; padding: 16px; border-radius: 16px; background: var(--grey-50); }
+.annual-outlook li span { font-size: 13px; color: var(--grey-600); }
+.annual-outlook li strong { font-size: 22px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.annual-outlook li small { font-size: 12px; color: var(--grey-500); font-variant-numeric: tabular-nums; }
+.annual-outlook > p { margin: 0; line-height: 1.6; }
 .sales-forecast-note { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--grey-700); background: var(--grey-50); padding: 12px 14px; border-radius: 12px; margin: 8px 0 0; }
 .sales-forecast-note .analysis-icon { width: 18px; height: 18px; color: var(--grey-500); }
 .chart-container { min-width: 0; }
@@ -431,7 +439,7 @@ button[aria-pressed=true]:not(.chip, .concern-card, .rental-name, .link) { backg
   .insight-text { grid-column: 1 / -1; font-size: 13px; }
   .result-actions button { flex: 1; }
   .report-title { flex-direction: column; }
-  .sales-summary, .demand-grid { grid-template-columns: 1fr; }
+  .sales-summary, .demand-grid, .annual-outlook ul { grid-template-columns: 1fr; }
   .demand-grid .wide { grid-column: auto; }
   .sales-history-label { display: none; }
   .sales-point-label { font-size: 10px; }

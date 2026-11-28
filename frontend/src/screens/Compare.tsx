@@ -4,7 +4,7 @@ import ExplanationPanel from '../ExplanationPanel';
 import { bestByConcern, concernInsight, quarterDays, type ScreenResult } from '../matching.mjs';
 import { useComparisonCommentary } from '../useComparisonCommentary';
 import type { Area, Config, MarketArea } from '../types';
-import { concernShort, GradeBadge, MatchBar, matchValue, shownConcerns } from './shared';
+import { concernShort, GradeBadge, MatchBar, matchValue, shownConcerns, wonRange } from './shared';
 
 const number = (value: number | null | undefined, digits = 0) => value == null ? '자료 없음' : value.toLocaleString('ko-KR', { maximumFractionDigits: digits });
 const signed = (value: number | null | undefined) => value == null ? '자료 없음' : `${value > 0 ? '+' : ''}${number(value, 1)}%`;
@@ -101,6 +101,8 @@ export default function Compare({ codes, byCode, areaByCode, marketByCode, profi
           ['카페 수 1년 변화', (m: MarketArea) => signed(m.stores_yoy_pct)],
           ['상권 카페 매출 1년 변화', (m: MarketArea) => signed(m.sales_yoy_pct)],
           ['카페 한 곳 3개월 평균 매출', (m: MarketArea) => m.average_sales_krw == null ? '자료 없음' : `${number(m.average_sales_krw / 10000)}만 원`],
+          ['카페 한 곳 앞으로 1년 매출 (80% 범위)', (m: MarketArea) => m.annual_outlook ? wonRange(m.annual_outlook.average_low_krw, m.annual_outlook.average_high_krw) : '자료 없음'],
+          ['상권 카페 앞으로 1년 매출 (80% 범위)', (m: MarketArea) => m.annual_outlook ? wonRange(m.annual_outlook.sales_low_krw, m.annual_outlook.sales_high_krw) : '자료 없음'],
           ['카페 한 곳 하루 결제 수', (m: MarketArea) => m.transactions_per_store == null ? '자료 없음' : `${number(m.transactions_per_store / quarterDays(quarter))}건`],
           ['건당 평균 결제금액', (m: MarketArea) => m.average_payment_krw == null ? '자료 없음' : `${number(m.average_payment_krw)}원`],
           ['이번 분기 개업 / 폐업', (m: MarketArea) => m.opened_store_count == null ? '자료 없음' : `${m.opened_store_count}곳 / ${m.closed_store_count}곳`],

@@ -210,6 +210,21 @@ class TransactionShares(BaseModel):
     weekday: list[float | None]
 
 
+class AnnualOutlook(BaseModel):
+    start_quarter: str
+    end_quarter: str
+    group: str
+    sample_count: int
+    last_year_sales_krw: float
+    sales_low_krw: float
+    sales_high_krw: float
+    last_year_average_sales_krw: float
+    average_low_krw: float
+    average_high_krw: float
+    coverage_pct: float
+    average_coverage_pct: float
+
+
 class MarketArea(CurrentMetrics):
     area_code: str
     opened_store_count: int | None = None
@@ -221,6 +236,7 @@ class MarketArea(CurrentMetrics):
     forecast_average_sales_change_pct: float | None = None
     rent_sample_count: int = 0
     rent_per_m2_krw: float | None = None
+    annual_outlook: AnnualOutlook | None = None
 
 
 class MarketOverviewResponse(BaseModel):

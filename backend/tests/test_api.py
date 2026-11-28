@@ -122,6 +122,7 @@ def test_market_overview_matches_comparison_and_derives_screening_fields(client,
         assert item['average_sales_krw'] == compared[item['area_code']]['metrics']['average_sales_krw']
         assert item['closed_store_count'] is None and item['worker_count'] is None
         assert len(item['transaction_shares']['age']) == 6 and len(item['transaction_shares']['weekday']) == 7
+        assert 'annual_outlook' in item
     item = next(i for i in body['items'] if i['area_code'] == CODES[0])
     rentals = [r for r in compared[CODES[0]]['rentals'] if r['area_m2'] and r['monthly_rent_krw'] is not None]
     assert item['rent_sample_count'] == len(rentals)

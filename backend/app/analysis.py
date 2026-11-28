@@ -3,6 +3,7 @@ from statistics import median
 
 from fastapi import HTTPException
 
+from .annual_outlook import calibrate, outlook
 from .db import Database
 from .schemas import (
     Area, ComparisonItem, ComparisonResponse, CurrentMetrics, DetailResponse,
@@ -125,14 +126,16 @@ class AnalysisService:
             snapshots = self.db.snapshots(list(self.catalog), quarter)
             details = [(self._detail(self.area(code), quarter, snapshot), snapshot.get("extras", {}))
                        for code, snapshot in snapshots.items() if code in self.catalog]
+            bands = calibrate([d.observations for d, _ in details], quarter)
             details = [(d, extras) for d, extras in details if d.current is not None]
             meta = details[0][0].meta if details else Metadata(data_version="demo-v1", quarter=quarter, data_mode=self.db.data_mode)
             self._market[quarter] = MarketOverviewResponse(meta=meta, items=[
-                self._market_area(d, extras) for d, extras in sorted(details, key=lambda pair: pair[0].area.code)
+                self._market_area(d, extras, outlook(d.observations, quarter, bands))
+                for d, extras in sorted(details, key=lambda pair: pair[0].area.code)
             ])
         return self._market[quarter]
 
-    def _market_area(self, detail: DetailResponse, extras: dict) -> MarketArea:
+    def _market_area(self, detail: DetailResponse, extras: dict, annual: dict | None) -> MarketArea:
         by_quarter = {r.quarter: r for r in detail.observations}
         rates = []
         for point in detail.forecast.points if detail.forecast else []:
@@ -150,6 +153,7 @@ class AnalysisService:
             rent_sample_count=len(samples),
             # A few collected listings store rent in the wrong unit (hundreds of billions of won); the median ignores them.
             rent_per_m2_krw=median(r.monthly_rent_krw / r.area_m2 for r in samples) if samples else None,
+            annual_outlook=annual,
         )
 
     def nearby(self, code: str, quarter: str, listing_id: str, radius_m: int):

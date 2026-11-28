@@ -8,6 +8,9 @@ export const concernShort = (key: ConcernKey) => CONCERNS.find(concern => concer
 export const shownConcerns = (profile: Profile): ConcernKey[] => profile.concerns.length ? profile.concerns : CONCERNS.map(c => c.key);
 export const missingFirst = (result: ScreenResult, profile: Profile) => profile.concerns.length > 0 && result.scores[profile.concerns[0]] == null;
 export const matchValue = (result: ScreenResult | undefined, profile: Profile) => result && !missingFirst(result, profile) ? result.total : null;
+const shortWon = (krw: number) => krw >= 1e8 ? `${(krw / 1e8).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억` : `${Math.round(krw / 1e4).toLocaleString('ko-KR')}만`;
+export const wonRange = (low: number, high: number) => `${shortWon(low)}~${shortWon(high)} 원`;
+export const wonShort = (krw: number) => `${shortWon(krw)} 원`;
 
 export function GradeBadge({ score }: { score: number | null }) {
   const value = grade(score);
