@@ -42,7 +42,7 @@ export function ResultsMap({ ranked, others, active, onSelect }: {
     layer.clearLayers();
     markers.current.clear();
     for (const point of others) {
-      L.circleMarker([point.latitude, point.longitude], { radius: 4, color: '#9fb3c8', weight: 1, fillColor: '#c9d6e3', fillOpacity: .85 })
+      L.circleMarker([point.latitude, point.longitude], { radius: 4, color: '#B0B8C1', weight: 1, fillColor: '#D1D6DB', fillOpacity: .85 })
         .bindTooltip(escape(point.name)).on('click', () => onSelect(point.code)).addTo(layer);
     }
     for (const point of ranked) {
@@ -98,7 +98,7 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
     const byKind = { rental: new Map<string, L.Marker>(), store: new Map<string, L.Marker>() };
     markers.current = byKind;
     map.eachLayer(item => { if (item instanceof L.TileLayer) item.on('tileerror', () => setTileError(true)); });
-    const ring = radius && referenceRental ? L.circle([referenceRental.latitude, referenceRental.longitude], { radius, color: '#009da5', dashArray: '7 6', fillOpacity: .07 }).addTo(layer) : null;
+    const ring = radius && referenceRental ? L.circle([referenceRental.latitude, referenceRental.longitude], { radius, color: '#3182F6', dashArray: '7 6', fillOpacity: .07 }).addTo(layer) : null;
     const addMarker = (point: Pick<Rental, 'id' | 'latitude' | 'longitude'>, kind: LocationPoint['kind'], name: string, select: (id: string) => void) => {
       const marker = L.marker([point.latitude, point.longitude], { icon: locationIcons[kind], riseOnHover: true })
         .bindTooltip(escape(name), { direction: 'top', offset: [0, -26] }).on('click', () => select(point.id)).addTo(layer);
@@ -139,5 +139,5 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
     const selected = selectedStore ?? selectedRental;
     if (selected) mapRef.current?.panInside([selected.latitude, selected.longitude], { padding: [24, 24] });
   }, [selectedStore, selectedRental]);
-  return <div className="map-shell"><div ref={element} className="map-canvas detail-map" role="region" aria-label="임대 매물과 카페 지도" /><p className="map-caption">{demo ? '개발용 예시 위치입니다.' : '공개 자료에서 확보한 위치입니다.'}</p>{tileError && <p role="status">배경지도를 불러오지 못했습니다. 왼쪽 목록에서 위치와 조건을 볼 수 있습니다.</p>}</div>;
+  return <div className="map-shell"><div ref={element} className="map-canvas detail-map" role="region" aria-label="임대 매물과 카페 지도" /><p className="map-caption">{demo ? '개발용 예시 위치예요.' : '공개 자료에서 확보한 위치예요.'}</p>{tileError && <p role="status">배경지도를 불러오지 못했어요. 왼쪽 목록에서 위치와 조건을 볼 수 있어요.</p>}</div>;
 }

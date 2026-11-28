@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   AGE_OPTIONS, CONCERNS, DAY_OPTIONS, diagnoseSteps, MAX_CONCERNS, PEOPLE_OPTIONS, PYEONG_M2, TIME_OPTIONS, toggleConcern,
   type DiagnoseStep, type Profile,
@@ -80,6 +80,7 @@ export default function Diagnose({ step, profile, districts, onChange, onStep, o
       <fieldset><legend>생각하는 가게 크기</legend>
         <div className="range-field">
           <input type="range" min={10} max={50} step={5} value={profile.pyeong} aria-label="가게 크기(평)"
+            style={{ '--fill': `${(profile.pyeong - 10) / 40 * 100}%` } as CSSProperties}
             aria-valuetext={`${profile.pyeong}평`} onChange={event => set({ pyeong: event.currentTarget.valueAsNumber })} />
           <output>{profile.pyeong}평 <small>({(profile.pyeong * PYEONG_M2).toFixed(1)}㎡)</small></output>
         </div>

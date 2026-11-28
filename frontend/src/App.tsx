@@ -85,7 +85,7 @@ export default function App() {
     return <main className="startup">
       <h1>카페 상권 길잡이</h1>
       {error ? <><p role="alert">서버에 연결하지 못했어요: {error}</p><button onClick={() => setLoadVersion(v => v + 1)}>다시 연결</button></>
-        : <p>상권 자료를 불러오고 있어요.</p>}
+        : <p className="loading" role="status"><span className="dot-loader" aria-hidden="true"><i /><i /><i /></span>상권 자료를 불러오고 있어요.</p>}
     </main>;
   }
 

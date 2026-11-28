@@ -79,7 +79,7 @@ function RentSection({ detail, isDemo }: { detail: Detail; isDemo: boolean }) {
           {r.maintenance_fee_krw != null && <p>관리비 {listingMoney(r.maintenance_fee_krw)}</p>}
           <small>{[r.source_name, `확인일 ${r.observed_at.slice(0, 10)}`, r.is_transfer && '권리금 매물'].filter(Boolean).join(' · ')}</small>
           {r.source_url && <a href={r.source_url} target="_blank" rel="noopener noreferrer">광고 원문 보기</a>}
-          {listingId === r.id && <button type="button" className="primary" onClick={() => setView('stores')}>이 매물 주변 카페 보기 →</button>}
+          {listingId === r.id && <button type="button" className="primary" onClick={() => setView('stores')}>이 매물 주변 카페 보기</button>}
         </LocationCard>)}
         {!detail.rentals.length && <p className="muted">이 상권에서 수집된 임대 매물이 없어요.</p>}
       </> : <>
@@ -211,7 +211,7 @@ export default function Report({ area, result, market, profile, quarter, config,
     </section>
 
     {error && <div role="alert" className="notice alert">{error} <button type="button" onClick={() => setRetry(v => v + 1)}>다시 시도</button></div>}
-    {!detail && !error && <p role="status" className="panel">상권 자료를 불러오고 있어요.</p>}
+    {!detail && !error && <p role="status" className="panel loading"><span className="dot-loader" aria-hidden="true"><i /><i /><i /></span>상권 자료를 불러오고 있어요.</p>}
     {detail && <>
       {order.map(render)}
       <section className="panel checklist" id="report-checklist" aria-labelledby="checklist-title">

@@ -68,7 +68,7 @@ async function loadExplanation(key: string, session: Session, update: () => void
       if (attempt < 35) await nextPoll(signal, result.retry_after_seconds || 2);
     }
     if (!signal.aborted) {
-      session.results.set(key, { error: '생성 대기가 길어졌습니다. 잠시 후 다시 시도하세요.' });
+      session.results.set(key, { error: '해설을 만드는 데 시간이 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.' });
       update();
     }
   } catch (error) {
