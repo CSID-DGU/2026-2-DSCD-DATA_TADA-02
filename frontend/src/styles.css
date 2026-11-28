@@ -150,6 +150,9 @@ button[aria-pressed=true]:not(.chip, .concern-card, .rental-name, .link) { backg
 .start-difference .ours h3 { color: var(--blue-500); }
 .start-difference p { margin: 0; color: var(--grey-700); }
 .start-difference b { font-weight: 600; color: var(--grey-900); }
+.start-cta { display: grid; justify-items: center; gap: 10px; margin-top: 32px; }
+.start-cta .primary { width: min(100%, 360px); }
+.start-cta .muted { font-size: 14px; }
 .start-source { font-size: 13px; margin-top: 24px; }
 
 /* 고민 진단: 한 화면에 질문 하나 */

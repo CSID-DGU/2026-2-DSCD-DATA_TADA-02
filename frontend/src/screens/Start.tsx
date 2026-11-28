@@ -40,6 +40,10 @@ export default function Start({ areas, quarter, onStart, onOpenArea }: {
       <div><h3>다른 상권 분석 서비스</h3><p>지역을 하나씩 골라 매출, 점포 수, 유동인구 같은 지표를 <b>직접 해석</b>하고 비교해야 해요.</p></div>
       <div className="ours"><h3>DATA TADA</h3><p>고민을 먼저 듣고 <b>필요한 데이터만 골라 결론부터</b> 보여드려요. 계산 기준은 언제든 펼쳐 볼 수 있어요.</p></div>
     </section>
+    <div className="start-cta">
+      <button className="primary big" onClick={onStart}>내 고민으로 후보 찾기</button>
+      <span className="muted">질문 2~4개 · 1분이면 끝나요</span>
+    </div>
     <p className="start-source muted">서울시 상권분석 통계 {quarterLabel(quarter)} 기준 · 임대 매물과 카페 메뉴는 공개 자료를 수집한 시점 기준</p>
   </div>;
 }
