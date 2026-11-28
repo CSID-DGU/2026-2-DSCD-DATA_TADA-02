@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import AnalysisIcon from './AnalysisIcon';
-import type { Commentary } from './demoCommentary';
 import type { Config, Explanation } from './types';
 
 function ElapsedTime({ startedAt }: { startedAt: number }) {
@@ -23,18 +22,6 @@ export function LoadingIndicator({ children, startedAt }: { children: string; st
     <span>{children}</span>
     {startedAt !== undefined && <ElapsedTime key={startedAt} startedAt={startedAt} />}
   </div>;
-}
-
-export function DemoExplanationPanel({ question, lead, paragraphs, note, reportLayout = false }: Commentary & { reportLayout?: boolean }) {
-  return <section className={reportLayout ? 'panel explanation demo-explanation report-explanation' : 'panel explanation demo-explanation'} aria-labelledby="explanation-title" aria-live="polite">
-    <div className="section-title"><h2 id="explanation-title" tabIndex={-1}>{reportLayout ? <AnalysisIcon name="sparkle" /> : <span aria-hidden="true">✧</span>} {reportLayout ? 'AI 해설' : 'AI 상권 해설'}</h2><span className="badge">발표용 예시</span></div>
-    <div className="explanation-body">
-      <p className="explanation-question">{question}</p>
-      <p className="explanation-summary">{lead}</p>
-      {paragraphs.map(paragraph => <p className="explanation-paragraph" key={paragraph}>{paragraph}</p>)}
-      {note && <p className="explanation-note">{note}</p>}
-    </div>
-  </section>;
 }
 
 export default function ExplanationPanel({ request, config, result, error, startedAt, requestNeedsAuth, waitingMessage, onRetry }: {

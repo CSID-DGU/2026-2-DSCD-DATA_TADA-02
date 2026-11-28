@@ -1,4 +1,5 @@
 import math
+from statistics import median
 
 import pytest
 
@@ -124,7 +125,7 @@ def test_market_overview_matches_comparison_and_derives_screening_fields(client,
     item = next(i for i in body['items'] if i['area_code'] == CODES[0])
     rentals = [r for r in compared[CODES[0]]['rentals'] if r['area_m2'] and r['monthly_rent_krw'] is not None]
     assert item['rent_sample_count'] == len(rentals)
-    assert math.isclose(item['rent_per_m2_krw'], sum(r['monthly_rent_krw'] for r in rentals) / sum(r['area_m2'] for r in rentals))
+    assert math.isclose(item['rent_per_m2_krw'], median(r['monthly_rent_krw'] / r['area_m2'] for r in rentals))
     detail = client.get(f'/api/v1/areas/{CODES[0]}/analysis').json()
     rows = {r['quarter']: r for r in detail['observations']}
     rates = [(p['average_sales_krw'] / rows['2025' + p['quarter'][4:]]['average_sales_krw'] - 1) * 100 for p in detail['forecast']['points']]

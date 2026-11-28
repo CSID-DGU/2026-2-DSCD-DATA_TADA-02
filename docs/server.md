@@ -49,8 +49,10 @@ flowchart LR
 
 | 변경하려는 부분 | 시작 파일 |
 | --- | --- |
-| 지도 선택, 비교와 상세 화면 경로 | [`frontend/src/App.tsx`](../frontend/src/App.tsx), [`MapPicker.tsx`](../frontend/src/MapPicker.tsx), [`selection.mjs`](../frontend/src/selection.mjs) |
-| 매출/수요 차트, 임대 비교, 해설 UI | [`Charts.tsx`](../frontend/src/Charts.tsx), [`RentComparison.tsx`](../frontend/src/RentComparison.tsx), [`ExplanationPanel.tsx`](../frontend/src/ExplanationPanel.tsx) |
+| 화면 상태와 경로, 고민 정의 | [`frontend/src/App.tsx`](../frontend/src/App.tsx), [`concerns.mjs`](../frontend/src/concerns.mjs), [`selection.mjs`](../frontend/src/selection.mjs) |
+| 고민별 점수, 맞춤 순서, 쉬운 말 설명 | [`matching.mjs`](../frontend/src/matching.mjs) |
+| 시작, 고민 진단, 맞춤 후보, 비교, 리포트 화면 | [`frontend/src/screens/`](../frontend/src/screens/) |
+| 지도, 매출/경쟁/수요 차트, 해설 UI | [`Maps.tsx`](../frontend/src/Maps.tsx), [`Charts.tsx`](../frontend/src/Charts.tsx), [`ExplanationPanel.tsx`](../frontend/src/ExplanationPanel.tsx) |
 | HTTP 엔드포인트, 오류와 인증 처리 | [`backend/app/main.py`](../backend/app/main.py) |
 | 요청 및 응답 데이터 계약 | [`schemas.py`](../backend/app/schemas.py), [`frontend/src/types.ts`](../frontend/src/types.ts), [OpenAPI JSON](api/openapi.json) |
 | 지표 계산, 상세/비교 응답, 반경 필터 | [`backend/app/analysis.py`](../backend/app/analysis.py) |

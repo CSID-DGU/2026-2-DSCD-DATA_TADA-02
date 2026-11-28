@@ -1,4 +1,5 @@
 import math
+from statistics import median
 
 from fastapi import HTTPException
 
@@ -147,7 +148,8 @@ class AnalysisService:
             if distribution else None,
             forecast_average_sales_change_pct=sum(rates) / len(rates) if rates else None,
             rent_sample_count=len(samples),
-            rent_per_m2_krw=divide(sum(r.monthly_rent_krw for r in samples), sum(r.area_m2 for r in samples)),
+            # A few collected listings store rent in the wrong unit (hundreds of billions of won); the median ignores them.
+            rent_per_m2_krw=median(r.monthly_rent_krw / r.area_m2 for r in samples) if samples else None,
         )
 
     def nearby(self, code: str, quarter: str, listing_id: str, radius_m: int):

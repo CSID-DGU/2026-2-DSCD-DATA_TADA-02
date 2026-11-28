@@ -1,4 +1,4 @@
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, DefaultTooltipContent, DefaultZIndexes, Line, ResponsiveContainer, Tooltip, usePlotArea, useXAxisScale, useYAxisScale, XAxis, YAxis, ZIndexLayer } from 'recharts';
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, DefaultTooltipContent, DefaultZIndexes, Line, ResponsiveContainer, Tooltip, usePlotArea, useXAxisScale, useYAxisScale, XAxis, YAxis, ZIndexLayer } from 'recharts';
 import AnalysisIcon from './AnalysisIcon';
 import type { Detail, Distribution } from './types';
 
@@ -136,16 +136,40 @@ function SalesChartAnnotations({ points, observedCount, recent }: {
 
 function formatNumber(value: unknown) { return value == null ? '자료 없음' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
 
-export function DemandCharts({ distribution }: { distribution: Distribution }) {
+export function CompetitionChart({ detail }: { detail: Detail }) {
+  const data = detail.observations.slice(-12).map(row => ({
+    quarter: row.quarter, stores: row.store_count, sales: row.total_sales_krw == null ? null : row.total_sales_krw / 1e8,
+  }));
+  return <div className="chart-container" role="img" aria-label="분기별 카페 수와 상권 카페 매출">
+    <div className="sales-axis-labels competition-axis"><span>카페 수 (곳)</span><span>상권 카페 매출 (억 원)</span></div>
+    <ResponsiveContainer width="100%" height={260}>
+      <ComposedChart data={data} margin={{ top: 12, right: 10, bottom: 6, left: 0 }} accessibilityLayer>
+        <CartesianGrid stroke="#dce7ef" strokeDasharray="4 4" vertical={false} />
+        <XAxis dataKey="quarter" tickFormatter={shortQuarter} tick={{ fontSize: 12 }} minTickGap={12} />
+        <YAxis yAxisId="stores" tick={{ fontSize: 12 }} width={40} allowDecimals={false} />
+        <YAxis yAxisId="sales" orientation="right" tick={{ fontSize: 12 }} width={46} />
+        <Tooltip labelFormatter={label => typeof label === 'string' ? shortQuarter(label) : label} formatter={value => formatNumber(value)} />
+        <Bar yAxisId="stores" dataKey="stores" name="카페 수 (곳)" fill="#c6d8ec" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        <Line yAxisId="sales" dataKey="sales" name="상권 카페 매출 (억 원)" stroke="#1b56ba" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  </div>;
+}
+
+export function DemandCharts({ distribution, highlight = {} }: {
+  distribution: Distribution; highlight?: Partial<Record<'age' | 'weekday' | 'time', string[]>>;
+}) {
   return <div className="demand-grid">{(['age', 'weekday', 'time'] as const).map((dimension, index) => <section className={`panel ${dimension === 'time' ? 'wide' : ''}`} key={dimension}>
     <h2>{['연령별', '요일별', '시간대별'][index]} 분포</h2>
-    <p className="muted">{distribution[`${dimension}_basis`]} / 단위: {distribution.unit}</p>
+    <p className="muted">{distribution[`${dimension}_basis`]} / 단위: {distribution.unit}{highlight[dimension]?.length ? ' / 주황색은 고르신 조건' : ''}</p>
     <ResponsiveContainer width="100%" height={245}>
       <BarChart data={distribution[dimension]} layout={dimension === 'age' ? 'vertical' : 'horizontal'} margin={{ left: dimension === 'age' ? 35 : 10, right: 20, bottom: 5 }} accessibilityLayer>
         <CartesianGrid stroke="#dce7ef" strokeDasharray="4 4" horizontal={dimension !== 'age'} vertical={dimension === 'age'} />
         {dimension === 'age' ? <><XAxis type="number" /><YAxis type="category" dataKey="label" width={65} /></> : <><XAxis dataKey="label" tick={{ fontSize: 11 }} /><YAxis /></>}
         <Tooltip formatter={value => Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })} />
-        <Bar dataKey="value" name={distribution.unit} fill="#009da5" radius={dimension === 'age' ? [0, 4, 4, 0] : [4, 4, 0, 0]} />
+        <Bar dataKey="value" name={distribution.unit} fill="#009da5" radius={dimension === 'age' ? [0, 4, 4, 0] : [4, 4, 0, 0]}>
+          {distribution[dimension].map(bin => <Cell key={bin.label} fill={highlight[dimension]?.includes(bin.label) ? '#f08c2e' : '#009da5'} />)}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
     <details className="chart-data"><summary>분포 수치 보기</summary><table><thead><tr><th>구분</th><th>{distribution.unit}</th><th>분기 구성비 (%)</th></tr></thead><tbody>{distribution[dimension].map(bin => <tr key={bin.label}><td>{bin.label}</td><td>{formatNumber(bin.value)}</td><td>{formatNumber(bin.share_pct)}</td></tr>)}</tbody></table></details>
