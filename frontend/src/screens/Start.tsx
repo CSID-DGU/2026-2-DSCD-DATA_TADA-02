@@ -14,7 +14,7 @@ export default function Start({ areas, quarter, onStart, onOpenArea }: {
   return <div className="start">
     <section className="hero">
       <p className="eyebrow">서울 카페 예비 창업자를 위한 상권 길잡이</p>
-      <h1>카페 차릴 동네,<br />고민부터 말해 주세요</h1>
+      <h1>카페 차릴 동네,<br />고민에 맞게 찾아드려요</h1>
       <p className="lead">가장 걱정되는 것을 알려주시면 서울 {areas.length.toLocaleString('ko-KR')}개 상권의 매출·경쟁·손님·임대료·전망 데이터를
         대신 비교해, <strong>먼저 살펴볼 후보와 그 이유</strong>를 보여드려요.</p>
       <div className="hero-actions">
