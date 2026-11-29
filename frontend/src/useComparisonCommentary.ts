@@ -21,7 +21,7 @@ type DetailRequest = {
   location_view?: 'rentals';
 };
 const DETAIL_TABS = ['sales', 'transactions', 'floating_population', 'rentals'] as const;
-type DetailTab = typeof DETAIL_TABS[number];
+export type DetailTab = typeof DETAIL_TABS[number];
 type Request = ComparisonRequest | DetailRequest;
 type Entry = { startedAt?: number; result?: Explanation; error?: string };
 type Session = {
@@ -68,7 +68,7 @@ async function loadExplanation(key: string, session: Session, update: () => void
       if (attempt < 35) await nextPoll(signal, result.retry_after_seconds || 2);
     }
     if (!signal.aborted) {
-      session.results.set(key, { error: '생성 대기가 길어졌습니다. 잠시 후 다시 시도하세요.' });
+      session.results.set(key, { error: '해설을 만드는 데 시간이 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.' });
       update();
     }
   } catch (error) {
@@ -136,11 +136,10 @@ function detailRequestFor(areaCode: string, quarter: string, tab: DetailTab): De
   return { ...base, section: 'demand', demand_metric: tab };
 }
 
-export function useDetailCommentary({ active, areaCode, quarter, tab, accessToken, authRequired }: {
+export function useDetailCommentary({ active, areaCode, quarter, accessToken, authRequired }: {
   active: boolean;
   areaCode: string;
   quarter: string;
-  tab: DetailTab | null;
   accessToken: string;
   authRequired: boolean;
 }) {
@@ -148,8 +147,6 @@ export function useDetailCommentary({ active, areaCode, quarter, tab, accessToke
   const [, redraw] = useReducer((revision: number) => revision + 1, 0);
   const requestNeedsAuth = authRequired && !accessToken;
   const group = areaCode ? quarter + ':' + areaCode : '';
-  const request = areaCode && tab ? detailRequestFor(areaCode, quarter, tab) : null;
-  const key = request ? requestKey(request) : '';
   const current = session.current?.group === group && session.current.token === accessToken
     ? session.current : null;
 
@@ -173,11 +170,11 @@ export function useDetailCommentary({ active, areaCode, quarter, tab, accessToke
   }, []);
 
   return {
-    request,
     requestNeedsAuth,
-    entry: current?.results.get(key),
-    retry: () => {
-      if (active && key && current && !requestNeedsAuth) void loadExplanation(key, current, redraw);
+    requestFor: (tab: DetailTab) => detailRequestFor(areaCode, quarter, tab),
+    entryFor: (tab: DetailTab) => current?.results.get(requestKey(detailRequestFor(areaCode, quarter, tab))),
+    retry: (tab: DetailTab) => {
+      if (active && areaCode && current && !requestNeedsAuth) void loadExplanation(requestKey(detailRequestFor(areaCode, quarter, tab)), current, redraw);
     },
   };
 }

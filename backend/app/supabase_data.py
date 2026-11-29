@@ -19,7 +19,8 @@ CATALOG = text("""
 
 SNAPSHOTS = text("""
     select a.code, history.observations, m.sales_shares, m.transaction_count,
-           p.floating_population_count, p.floating_population_shares,
+           m.opened_store_count, m.closed_store_count, m.franchise_store_count,
+           p.floating_population_count, p.floating_population_shares, p.worker_count, p.resident_count,
            run.model_version, forecasts.points
     from unnest(cast(:codes as text[])) as a(code)
     left join lateral (
@@ -52,6 +53,7 @@ SNAPSHOTS = text("""
 """)
 
 DATA_VERSION = "seoul-cafe-20261106-locations-20261120"
+EXTRA_FIELDS = ("opened_store_count", "closed_store_count", "franchise_store_count", "worker_count", "resident_count")
 
 
 def quarter_start(quarter: str) -> date:
@@ -157,6 +159,7 @@ class SupabaseData:
                 "demand": {key: value for key, value in demand.items() if value is not None},
                 "rentals": rentals.get(row["code"], []),
                 "stores": cafes.get(row["code"], []),
+                "extras": {key: row[key] for key in EXTRA_FIELDS},
             }
         return result
 

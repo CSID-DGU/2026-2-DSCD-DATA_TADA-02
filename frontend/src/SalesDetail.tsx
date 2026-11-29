@@ -1,6 +1,6 @@
 import AnalysisIcon from './AnalysisIcon';
 import { TrendChart } from './Charts';
-import { quarterLabel } from './OverviewComparison';
+import { quarterLabel } from './screens/shared';
 import type { Detail, Metrics } from './types';
 
 const figure = (amount: number, decimals = 0) => amount.toLocaleString('ko-KR', {

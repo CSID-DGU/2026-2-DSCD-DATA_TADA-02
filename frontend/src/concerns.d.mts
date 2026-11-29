@@ -1,0 +1,23 @@
+export type ConcernKey = 'sales' | 'competition' | 'demand' | 'rent' | 'outlook';
+export type View = 'start' | 'diagnose' | 'results' | 'compare' | 'report';
+export type DiagnoseStep = 'concerns' | 'region' | 'customers' | 'budget';
+export type Profile = {
+  concerns: ConcernKey[]; districts: string[]; areas: string[]; ages: number[]; times: number[];
+  days: 'any' | 'weekday' | 'weekend'; people: 'any' | 'workers' | 'residents'; pyeong: number; rentCap: number | null;
+};
+export type AppState = { view: View; step: string; profile: Profile; picks: string[]; area: string };
+export const CONCERNS: { key: ConcernKey; short: string; title: string; description: string }[];
+export const CONCERN_KEYS: ConcernKey[];
+export const MAX_CONCERNS: number;
+export const AGE_OPTIONS: string[];
+export const TIME_OPTIONS: { index: number; label: string; range: string }[];
+export const DAY_OPTIONS: { key: Profile['days']; label: string }[];
+export const PEOPLE_OPTIONS: { key: Profile['people']; label: string }[];
+export const PYEONG_M2: number;
+export const VIEWS: View[];
+export const DEFAULT_PYEONG: number;export const DEFAULT_PROFILE: Profile;
+export function toggleConcern(concerns: ConcernKey[], key: ConcernKey): ConcernKey[];
+export function diagnoseSteps(profile: Profile): DiagnoseStep[];
+export function parseState(hash: string): AppState;
+export function serializeState(state: AppState): string;
+export function customerLabel(profile: Profile): string;
