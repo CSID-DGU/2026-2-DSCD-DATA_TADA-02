@@ -43,18 +43,8 @@ h2{font-size:1.18rem;line-height:1.25;letter-spacing:-.055em}
 .area-path{fill:#76a2d4;fill-opacity:.22;stroke:#638cba;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none;fill-rule:evenodd}
 .area-path.is-selected{fill:#5594ef;fill-opacity:.31;stroke:#1c64ca;stroke-width:2}
 .area-path.is-preview{fill:#61c5b1;fill-opacity:.36;stroke:#0f756a;stroke-width:2.5}
-.map-pin{pointer-events:none}
-.map-pin text{fill:white;font-weight:800;text-anchor:middle;dominant-baseline:central}
-.map-controls{position:absolute;left:13px;top:13px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 26px)}
 .subtle,.control,.clear{min-height:38px;border:1px solid #cbd8e3;border-radius:8px;background:var(--white);color:#24425e;padding:6px 10px;font-size:.85rem;font-weight:740;box-shadow:0 1px 2px #20335006}
 .subtle:hover,.control:hover,.clear:hover{background:#f1f7ff}
-.map-info{border-top:1px solid var(--line);padding:12px 17px;min-height:67px;display:grid;gap:5px}
-.map-info p{font-size:.83rem;color:var(--muted)}
-.preview-line{font-size:.9rem;overflow-wrap:anywhere;color:#115e56}
-.show-boundaries{white-space:nowrap;font-size:.83rem;display:flex;align-items:center;gap:6px;color:var(--muted)}
-.show-boundaries input{width:17px;height:17px;accent-color:var(--blue)}
-.list-jump{display:none}
-.map-footer-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:7px}
 .list-panel{display:flex;flex-direction:column;min-height:540px;max-height:640px}
 .list-head{padding:16px 17px 12px}
 .list-head p{color:var(--muted);font-size:.88rem;margin-top:5px}
@@ -76,12 +66,6 @@ input[type=search]::placeholder{color:#65778a}
 .area-name{display:block;font-weight:780;letter-spacing:-.028em;overflow-wrap:anywhere}
 .area-sub{display:block;font-size:.81rem;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
 .meta-divider{margin:0 6px;color:#9eafbe}
-.row-actions{display:flex;flex-wrap:wrap;justify-content:end;gap:5px}
-.row-actions .control{min-height:36px;padding:5px 9px;white-space:nowrap}
-.pick{min-width:63px;color:var(--blue);background:#edf5ff;border-color:#c6daf5}
-.pick[aria-pressed=true]{color:#fff;background:var(--blue);border-color:var(--blue)}
-.pick[aria-pressed=true]:hover{background:#164e9f}
-.pick:disabled{color:#5e6b79;background:#f1f3f6;border-color:#e2e8ee}
 .empty{padding:35px 20px;color:var(--muted)}
 .list-panel>.empty{display:grid;align-content:center;justify-items:center;text-align:center;flex:1;gap:7px}
 .empty strong{font-size:1.09rem;color:var(--ink)}
@@ -104,10 +88,57 @@ dialog li{margin:5px 0;overflow-wrap:anywhere}
 dialog small{color:var(--muted)}
 dialog form{text-align:right}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-@media(max-width:900px){.wrap{width:calc(100% - 32px)}.workbench{gap:12px}.map-frame,.map-frame svg{min-height:330px}.result-row{grid-template-columns:1fr;gap:6px}.row-actions{justify-content:start}}
-@media(max-width:690px){.workbench{grid-template-columns:1fr}.map-frame,.map-frame svg{min-height:325px}.district-caption{font-size:17px}.list-jump{display:inline-block}.list-panel,.map-panel{scroll-margin-top:12px}.list-panel{max-height:560px;min-height:380px}.result-row{grid-template-columns:minmax(0,1fr) auto}.tray-inner{align-items:center}.picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.pick-chip{white-space:nowrap;max-width:none}main{padding-top:22px}.top-note{font-size:.75rem}}
-@media(max-width:380px){.row-actions{gap:3px}.row-actions .control{padding-inline:5px;font-size:.78rem}.tray-inner{gap:7px}.primary{padding-inline:10px}}
+@media(max-width:900px){.wrap{width:calc(100% - 32px)}.workbench{gap:12px}.map-frame,.map-frame svg{min-height:330px}.result-row{grid-template-columns:1fr;gap:6px}}
+@media(max-width:690px){.workbench{grid-template-columns:1fr}.map-frame,.map-frame svg{min-height:325px}.district-caption{font-size:17px}.list-panel,.map-panel{scroll-margin-top:12px}.list-panel{max-height:560px;min-height:380px}.result-row{grid-template-columns:minmax(0,1fr) auto}.tray-inner{align-items:center}.picks{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.pick-chip{white-space:nowrap;max-width:none}main{padding-top:22px}.top-note{font-size:.75rem}}
+@media(max-width:380px){.tray-inner{gap:7px}.primary{padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.workbench{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#map-panel{scroll-margin-top:12px}
+.city-frame{height:318px;min-height:0;border-radius:0 0 var(--radius) var(--radius)}
+.city-frame svg{min-height:0}
+.district-path.is-picked{fill:#a9cdf9;stroke:#1c5dbe;stroke-width:2}
+.district-path.is-picked:hover{fill:#98c3fa}
+#selection-panel{scroll-margin-top:12px}
+.selection-heading{padding:16px 17px 15px;align-items:flex-start}
+.selection-heading p{margin-top:5px;color:var(--muted);font-size:.9rem}
+.change-district{color:var(--blue);font-size:.86rem;font-weight:740;padding:4px 0;text-underline-offset:3px}
+.selection-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);min-width:0}
+.street-frame{height:545px;min-height:0;border-radius:0 0 0 var(--radius)}
+.street-frame svg,.street-map{min-height:0;position:absolute;inset:0;width:100%;height:100%}
+.street-map{visibility:hidden;z-index:1}
+.street-map.is-live{visibility:visible}
+.street-frame .empty{display:grid;place-items:center;position:absolute;inset:0;text-align:center}
+.street-status{position:absolute;z-index:2;left:10px;top:10px;max-width:calc(100% - 60px);border:1px solid var(--line);border-radius:8px;padding:5px 8px;color:#43596c;background:#fffffff0;font-size:.79rem}
+.street-frame .maplibregl-ctrl-attrib{font-size:12px}
+.street-frame .maplibregl-canvas{outline-offset:-4px}
+.area-path{fill:#508ed8;fill-opacity:.13;stroke:#3873b9;stroke-width:1}
+.area-path.is-control{pointer-events:visiblePainted;cursor:pointer}
+.area-path.is-control:hover,.area-path.is-hovered{fill-opacity:.35;stroke-width:2}
+.area-path.is-selected{fill:#226bd0;fill-opacity:.37;stroke:#1756ad;stroke-width:2.2}
+.area-path.is-unavailable{fill:#89949b;stroke:#7e8b95;fill-opacity:.12}
+.list-panel{height:545px;min-height:0;max-height:none;border-left:1px solid var(--line)}
+.list-head{padding:14px 15px 12px}
+.list-head h3{margin:0;font-size:1rem}
+.filters{padding-inline:15px}
+.result-head{padding-inline:15px}
+.results{padding:7px 12px}
+.result-row{display:block;padding:3px 0;border:0}
+.area-card{display:grid;width:100%;min-height:64px;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;padding:9px 12px;border:1px solid #dde5ec;border-radius:11px;background:#fff;color:var(--ink)}
+.area-card:hover:not(:disabled){border-color:#8bb5ef;background:#f2f7fe}
+.area-card[aria-pressed=true]{border-color:#77a8e9;background:#e9f2ff}
+.area-card:disabled{cursor:default;background:#f7f9fa;color:#556777}
+.area-card:focus-visible{outline-offset:-2px}
+.card-indicator{display:grid;width:22px;height:22px;place-items:center;border:1px solid #c8d5e1;border-radius:50%;color:#fff;font-weight:800;font-size:.75rem;line-height:1}
+.area-card[aria-pressed=true] .card-indicator{background:var(--blue);border-color:var(--blue)}
+.area-card:disabled .card-indicator{visibility:hidden}
+
+
+#selection-panel:has(#street-empty:not([hidden])) .street-frame,
+#selection-panel:has(#street-empty:not([hidden])) .list-panel{height:156px}
+
+.station-marker{display:flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;border:1px solid #d0dbe6;border-radius:6px;background:#fffffff2;color:#22415c;font:700 11px/1.2 "Malgun Gothic",system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.station-marker::before{content:"";width:6px;height:6px;border-radius:50%;background:#604e9c}
 </style>
 </head>
 <body>
@@ -120,52 +151,53 @@ dialog form{text-align:right}
 <main class="wrap">
   <div class="intro">
     <h1>비교할 상권을 골라 주세요</h1>
-    <p>서울 지도에서 구를 선택하고, 목록에서 관심 있는 상권을 최대 5곳 담아 보세요.</p>
+    <p>위 지도에서 구를 고른 다음, 아래에서 비교할 상권을 최대 5곳 선택하세요.</p>
   </div>
-  <div class="workbench">
-    <section id="map-panel" class="panel map-panel" aria-labelledby="map-title">
+<div class="workbench">
+    <section id="map-panel" class="panel" aria-labelledby="map-title">
       <div class="panel-head">
-        <h2 id="map-title">서울 자치구 지도</h2>
+        <h2 id="map-title">서울 자치구 선택</h2>
         <div class="field map-select"><select id="district-select" aria-label="서울 자치구 선택"></select></div>
       </div>
-      <div class="map-frame">
-        <svg id="map" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="서울 자치구와 상권 위치 지도"></svg>
-        <div class="map-controls">
-          <button id="city-view" class="subtle" type="button" hidden>서울 지도 보기</button>
-          <button id="district-view" class="subtle" type="button" hidden>구 전체 보기</button>
-          <button id="list-jump" class="subtle list-jump" type="button" hidden>상권 목록 보기</button>
-        </div>
-      </div>
-      <div class="map-info">
-        <div class="map-footer-row">
-          <p id="map-hint">지도에서 구를 눌러 상권 목록을 열 수 있어요.</p>
-          <label class="show-boundaries" id="boundary-control" hidden><input id="outlines" type="checkbox">목록의 상권 경계 보기</label>
-        </div>
-        <strong class="preview-line" id="preview-label" hidden></strong>
+      <div class="map-frame city-frame">
+        <svg id="map" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="서울 25개 자치구 지도"></svg>
       </div>
     </section>
-    <section id="list-panel" class="panel list-panel" aria-labelledby="list-title">
-      <div class="list-head">
-        <h2 id="list-title" tabindex="-1">상권 목록</h2>
-        <p id="list-help">목록에서 상권을 담고 지도에서 위치를 확인할 수 있어요.</p>
-      </div>
-      <div id="no-district" class="empty">
-        <strong>먼저 구를 선택해 주세요</strong>
-        <p>선택한 구의 상권이 여기에 나와요.</p>
-      </div>
-      <div class="filters" id="filters" hidden>
-        <label class="search-wrap">상권 찾기<input id="query" type="search" autocomplete="off" placeholder="상권, 동, 지하철역 이름"></label>
-        <div class="filter-pair">
-          <div class="filter-cell"><label for="dong">동</label><div class="field"><select id="dong"></select></div></div>
-          <div class="filter-cell"><label for="station">역 주변</label><div class="field"><select id="station"></select></div></div>
+    <section id="selection-panel" class="panel" aria-labelledby="selection-title">
+      <div class="panel-head selection-heading">
+        <div>
+          <h2 id="selection-title" tabindex="-1">상권 선택</h2>
+          <p>상권 카드나 지도 경계를 누르면 선택돼요. 한 번 더 누르면 선택이 해제돼요.</p>
         </div>
-        <p class="station-note" id="station-note" hidden>역 위치에서 상권 영역까지 직선 500m 이내를 보여줘요.</p>
+        <a class="change-district" href="#map-panel">구 바꾸기</a>
       </div>
-      <div id="result-head" class="result-head" hidden>
-        <span><strong id="results-count"></strong> <span id="results-caption"></span></span>
-        <button id="reset-filters" type="button" class="clear" hidden>조건 지우기</button>
+      <div class="selection-grid">
+        <div class="map-frame street-frame">
+          <svg id="area-fallback" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="상권 경계 지도" hidden></svg>
+          <div id="street-map" class="street-map" aria-label="도로와 역이 보이는 상권 지도" aria-hidden="true"></div>
+          <p id="street-status" class="street-status" role="status" hidden></p>
+          <p id="street-empty" class="empty">위 지도에서 구를 선택하면 해당 구의 상세 지도가 나와요.</p>
+        </div>
+        <div id="list-panel" class="list-panel" role="region" aria-labelledby="list-title">
+          <div class="list-head">
+            <h3 id="list-title">상권 목록</h3>
+          </div>
+          <div id="no-district" class="empty">선택한 구의 상권이 여기에 나와요.</div>
+          <div class="filters" id="filters" hidden>
+            <label class="search-wrap">상권 찾기<input id="query" type="search" autocomplete="off" placeholder="상권, 동, 지하철역 이름"></label>
+            <div class="filter-pair">
+              <div class="filter-cell"><label for="dong">동</label><div class="field"><select id="dong"></select></div></div>
+              <div class="filter-cell"><label for="station">역 주변</label><div class="field"><select id="station"></select></div></div>
+            </div>
+            <p class="station-note" id="station-note" hidden>역 위치에서 상권 영역까지 직선 500m 이내를 보여줘요.</p>
+          </div>
+          <div id="result-head" class="result-head" hidden>
+            <span><strong id="results-count"></strong> <span id="results-caption"></span></span>
+            <button id="reset-filters" type="button" class="clear" hidden>조건 지우기</button>
+          </div>
+          <ul id="results" class="results" aria-label="후보 상권 목록" hidden></ul>
+        </div>
       </div>
-      <ul id="results" class="results" aria-label="후보 상권 목록" hidden></ul>
     </section>
   </div>
   <p class="credits">카페 통계 2026년 2분기 / 상권 경계 서울 열린데이터광장 / 구 경계 기존 시안(2013)</p>
@@ -205,7 +237,7 @@ dialog form{text-align:right}
   const areaByCode = new Map(data.areas.map((area) => [area.code, area]));
   const areasByDistrict = new Map(data.districts.map((district) => [district.name, []]));
   for (const area of data.areas) areasByDistrict.get(area.district).push(area);
-  const state = { district: "", dong: "", station: "", query: "", preview: "", cityView: true, showOutlines: false, selected: [] };
+  const state = { district: "", dong: "", station: "", query: "", selected: [] };
 
   const stationLabel = (name) => name.endsWith("역") ? name : name + "역";
   function unavailable(area) {
@@ -262,39 +294,26 @@ dialog form{text-align:right}
     state.dong = "";
     state.station = "";
     state.query = "";
-    state.preview = "";
+    setHighlight("");
     query.value = "";
     dongSelect.value = "";
     stationSelect.value = "";
     results.scrollTop = 0;
   }
-  function scrollToPanel(id) {
-    if (matchMedia("(max-width:690px)").matches) byId(id).scrollIntoView({ block: "start" });
-  }
+
   function selectDistrict(district) {
-    if (!districtByName.has(district)) {
-      state.district = "";
-      state.cityView = true;
-      resetFilters();
-    } else {
-      state.district = district;
-      state.cityView = false;
+    state.district = districtByName.has(district) ? district : "";
+    if (state.district) {
       const areas = districtAreas();
       const dongs = [...new Set(areas.map((area) => area.dong).filter(Boolean))].sort(compareNames);
       const stations = [...new Set(areas.flatMap((area) => area.stations.map((index) => data.stations[index].name)))].sort(compareNames);
       setOptions(dongSelect, "동 전체", dongs);
       setOptions(stationSelect, "역 선택 안 함", stations, stationLabel);
-      resetFilters();
     }
+    resetFilters();
     districtSelect.value = state.district;
-    render();
-    if (state.district) scrollToPanel("list-panel");
-  }
-  function showArea(code) {
-    state.preview = state.preview === code && !state.cityView ? "" : code;
-    state.cityView = false;
-    render();
-    if (state.preview) scrollToPanel("map-panel");
+    render(true);
+    if (state.district) byId("selection-panel").scrollIntoView({ block: "start" });
   }
   function toggleSelection(code) {
     const area = areaByCode.get(code);
@@ -310,8 +329,6 @@ dialog form{text-align:right}
         return;
       }
       state.selected.push(code);
-      state.preview = code;
-      state.cityView = false;
       byId("announcement").textContent = area.name + "을 후보에 담았어요.";
     }
     render();
@@ -328,103 +345,298 @@ dialog form{text-align:right}
     const height = Math.max(bottom - top, minSide);
     return [(left + right - width) / 2 - padding, (top + bottom - height) / 2 - padding, width + 2 * padding, height + 2 * padding];
   }
-  function renderMap(shown) {
-    const district = districtByName.get(state.district);
-    const overview = state.cityView || !district;
-    const preview = !overview && state.preview ? areaByCode.get(state.preview) : null;
-    const direction = preview ? viewport(preview.bounds, 8, 56) : overview ? viewport(cityBounds, 17) : viewport(district.bounds, 12);
-    const fontUnit = Math.max(direction[2], direction[3]) / 500;
-    map.setAttribute("viewBox", direction.join(" "));
+
+  function renderDistrictMap() {
+    map.setAttribute("viewBox", viewport(cityBounds, 12).join(" "));
     const layers = document.createDocumentFragment();
     for (const item of data.districts) {
       const active = item.name === state.district;
-      const path = svg("path", { d: item.outline, class: "district-path" + (active ? " is-picked" : overview ? "" : " is-context"), "fill-rule": "evenodd" });
-      if (overview) {
-        path.setAttribute("role", "button");
-        path.setAttribute("tabindex", "0");
-        path.setAttribute("aria-label", item.name);
-        path.setAttribute("aria-pressed", String(active));
-        path.append(svg("title", {}, item.name));
-        path.addEventListener("click", () => selectDistrict(item.name));
-        path.addEventListener("keydown", (event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            selectDistrict(item.name);
-            byId("list-title").focus({ preventScroll: true });
-          }
-        });
-      }
+      const path = svg("path", {
+        d: item.outline, class: "district-path" + (active ? " is-picked" : ""), "fill-rule": "evenodd",
+        role: "button", tabindex: "0", "aria-label": item.name, "aria-pressed": String(active)
+      });
+      path.append(svg("title", {}, item.name));
+      path.addEventListener("click", () => selectDistrict(item.name));
+      path.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectDistrict(item.name);
+          byId("selection-title").focus({ preventScroll: true });
+        }
+      });
       layers.append(path);
     }
-    if (overview) {
-      for (const item of data.districts) {
-        layers.append(svg("text", { x: item.label[0], y: item.label[1], class: "district-caption" }, item.name));
-      }
-    } else {
-      const drawOutline = (area, extraClass) => svg("path", { d: area.outline, class: "area-path " + extraClass, "aria-hidden": "true" });
-      if (state.showOutlines) for (const area of shown) layers.append(drawOutline(area, ""));
-      for (const code of state.selected) {
-        const area = areaByCode.get(code);
-        if (area.district === state.district) layers.append(drawOutline(area, "is-selected"));
-      }
-      if (preview) layers.append(drawOutline(preview, "is-preview"));
-      if (state.station) {
-        const stationIds = new Set(shown.flatMap((area) => area.stations).filter((index) => data.stations[index].name === state.station));
-        for (const index of stationIds) {
-          const station = data.stations[index];
-          const point = svg("g", { class: "map-pin" });
-          point.append(svg("circle", { cx: station.center[0], cy: station.center[1], r: 8 * fontUnit, fill: "#5d3a90", stroke: "#fff", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }));
-          point.append(svg("text", { x: station.center[0], y: station.center[1], "font-size": 9 * fontUnit }, "역"));
-          layers.append(point);
-        }
-      }
-      for (const [index, code] of state.selected.entries()) {
-        const area = areaByCode.get(code);
-        if (area.district !== state.district) continue;
-        const pin = svg("g", { class: "map-pin" });
-        pin.append(svg("circle", { cx: area.center[0], cy: area.center[1], r: 9 * fontUnit, fill: "#1c5dbe", stroke: "#fff", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }));
-        pin.append(svg("text", { x: area.center[0], y: area.center[1], "font-size": 10 * fontUnit }, String(index + 1)));
-        layers.append(pin);
-      }
+    for (const item of data.districts) {
+      layers.append(svg("text", { x: item.label[0], y: item.label[1], class: "district-caption" }, item.name));
     }
     map.replaceChildren(layers);
-    byId("map-title").textContent = overview ? "서울 자치구 지도" : district.name + " 지도";
-    byId("city-view").hidden = overview;
-    byId("district-view").hidden = !preview;
-    byId("list-jump").hidden = overview;
-    byId("boundary-control").hidden = overview;
-    const previewLabel = byId("preview-label");
-    previewLabel.hidden = !preview;
-    previewLabel.textContent = preview ? "확인 중인 경계: " + preview.name : "";
-    byId("map-hint").textContent = overview
-      ? "지도에서 구를 눌러 상권 목록을 열 수 있어요."
-      : "목록에서 ‘위치 보기’를 누르면 해당 상권의 경계를 강조해요.";
   }
+
+  const fallback = byId("area-fallback");
+  const streetContainer = byId("street-map");
+  const streetStatus = byId("street-status");
+  const mapLibrary = "https://unpkg.com/maplibre-gl@5.15.0/dist/";
+  const mapStyle = "https://tiles.openfreemap.org/styles/liberty";
+  const geometryByCode = new Map();
+  let streetMap;
+  let streetState = "idle";
+  let highlighted = "";
+
+  // Reverse the coordinate transform used by the original district map.
+  const longitudeScale = 2000 * Math.cos(37.56 * Math.PI / 180);
+  const lngLat = (x, y) => [x / longitudeScale + 126.76, 37.705 - y / 2000];
+  function signedArea(ring) {
+    return ring.reduce((total, point, i) => {
+      const next = ring[(i + 1) % ring.length];
+      return total + point[0] * next[1] - next[0] * point[1];
+    }, 0);
+  }
+  function geometryFor(area) {
+    if (geometryByCode.has(area.code)) return geometryByCode.get(area.code);
+    const rings = [...area.outline.matchAll(/M([^Z]+)Z/g)].map((match) =>
+      match[1].split("L").map((point) => lngLat(...point.split(",").map(Number))));
+    const outerSign = Math.sign(signedArea(rings[0]));
+    const polygons = [];
+    for (const ring of rings) {
+      if (ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1]) ring.push(ring[0]);
+      if (Math.sign(signedArea(ring)) === outerSign || !polygons.length) polygons.push([ring]);
+      else polygons.at(-1).push(ring);
+    }
+    const geometry = { type: "MultiPolygon", coordinates: polygons };
+    geometryByCode.set(area.code, geometry);
+    return geometry;
+  }
+
+  function mapsStatus() {
+    const open = Boolean(state.district);
+    const live = open && streetState === "ready";
+    streetContainer.classList.toggle("is-live", live);
+    streetContainer.setAttribute("aria-hidden", String(!live));
+    byId("street-empty").hidden = open;
+    fallback.hidden = !open || live;
+    streetStatus.hidden = !open || live;
+    streetStatus.textContent = streetState === "fallback"
+      ? "배경 지도를 불러오지 못했어요. 상권 경계는 선택할 수 있어요."
+      : "도로와 역이 표시된 지도를 불러오는 중이에요.";
+  }
+
+  function mapAreas(shown) {
+    const withSelected = new Map(shown.map((area) => [area.code, area]));
+    for (const code of state.selected) {
+      const area = areaByCode.get(code);
+      if (area.district === state.district) withSelected.set(code, area);
+    }
+    return [...withSelected.values()].sort((a, b) => Number(state.selected.includes(a.code)) - Number(state.selected.includes(b.code)));
+  }
+  function areaMapBounds(shown) {
+    if ((state.dong || state.station) && shown.length) return union(shown.map((area) => area.bounds));
+    return districtByName.get(state.district).bounds;
+  }
+
+  function renderFallback(shown) {
+    const areas = mapAreas(shown);
+    const bounds = areaMapBounds(shown);
+    fallback.setAttribute("viewBox", viewport(bounds, 10, 36).join(" "));
+    const layers = document.createDocumentFragment();
+    for (const district of data.districts) {
+      const style = district.name === state.district ? "is-picked" : "is-context";
+      layers.append(svg("path", { d: district.outline, class: "district-path " + style, "fill-rule": "evenodd" }));
+    }
+    for (const area of areas) {
+      const selected = state.selected.includes(area.code);
+      const reason = unavailable(area);
+      const path = svg("path", {
+        d: area.outline,
+        class: "area-path" + (reason ? " is-unavailable" : " is-control") + (selected ? " is-selected" : ""),
+        "data-code": area.code, "aria-label": area.name
+      });
+      path.append(svg("title", {}, area.name + (reason ? " / " + reason : "")));
+      if (!reason) path.addEventListener("click", () => toggleSelection(area.code));
+      layers.append(path);
+    }
+    fallback.replaceChildren(layers);
+  }
+
+  function fitStreet(shown) {
+    const [left, top, right, bottom] = areaMapBounds(shown);
+    streetMap.fitBounds([lngLat(left, bottom), lngLat(right, top)], {
+      padding: { top: 24, right: 35, bottom: 29, left: 30 }, maxZoom: 15.1, duration: 0
+    });
+  }
+
+  const stationMarkers = new Map();
+  function showStations(shown) {
+    const visible = new Map();
+    for (const area of shown) {
+      for (const index of area.stations) {
+        const station = data.stations[index];
+        if ((!state.station || station.name === state.station) && !visible.has(station.name)) visible.set(station.name, station);
+      }
+    }
+    for (const [name, marker] of stationMarkers) {
+      if (visible.has(name)) continue;
+      marker.remove();
+      stationMarkers.delete(name);
+    }
+    for (const [name, station] of visible) {
+      const position = lngLat(...station.center);
+      if (stationMarkers.has(name)) {
+        stationMarkers.get(name).setLngLat(position);
+        continue;
+      }
+      const tag = element("span", "station-marker", stationLabel(name));
+      tag.setAttribute("aria-hidden", "true");
+      stationMarkers.set(name, new maplibregl.Marker({ element: tag, anchor: "left", offset: [3, 0] }).setLngLat(position).addTo(streetMap));
+    }
+  }
+  function refreshStreet(shown, fit) {
+    if (streetState !== "ready" || !state.district) return;
+    streetMap.getSource("commercial-areas").setData({
+      type: "FeatureCollection",
+      features: mapAreas(shown).map((area) => ({
+        type: "Feature", id: area.code, geometry: geometryFor(area),
+        properties: { code: area.code, name: area.name, selected: state.selected.includes(area.code), eligible: !unavailable(area) }
+      }))
+    });
+    showStations(shown);
+    if (fit) {
+      streetMap.resize();
+      fitStreet(shown);
+    }
+  }
+  function setHighlight(code) {
+    if (code === highlighted) return;
+    if (streetState === "ready") {
+      if (highlighted) streetMap.setFeatureState({ source: "commercial-areas", id: highlighted }, { hover: false });
+      if (code) streetMap.setFeatureState({ source: "commercial-areas", id: code }, { hover: true });
+    }
+    for (const path of fallback.querySelectorAll("[data-code]")) path.classList.toggle("is-hovered", path.dataset.code === code);
+    highlighted = code;
+  }
+
+  function prepareStreetLayers() {
+    streetMap.addSource("commercial-areas", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    const selected = ["get", "selected"];
+    const eligible = ["get", "eligible"];
+    const hover = ["boolean", ["feature-state", "hover"], false];
+    streetMap.addLayer({
+      id: "commercial-fill", type: "fill", source: "commercial-areas",
+      paint: {
+        "fill-color": ["case", selected, "#1b63c5", eligible, "#387bc6", "#778895"],
+        "fill-opacity": ["case", selected, 0.38, hover, 0.34, eligible, 0.17, 0.09],
+        "fill-outline-color": "transparent"
+      }
+    });
+    streetMap.addLayer({
+      id: "commercial-line", type: "line", source: "commercial-areas",
+      paint: {
+        "line-color": ["case", selected, "#1552a6", eligible, "#3776b7", "#899aa7"],
+        "line-width": ["case", selected, 2.5, hover, 2.3, 1.05]
+      }
+    });
+    const tooltip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "area-tooltip", offset: 14 });
+    streetMap.on("mousemove", "commercial-fill", (event) => {
+      const feature = event.features[0];
+      const area = areaByCode.get(feature.properties.code);
+      setHighlight(area.code);
+      streetMap.getCanvas().style.cursor = unavailable(area) ? "" : "pointer";
+      tooltip.setLngLat(event.lngLat).setText(area.name).addTo(streetMap);
+    });
+    streetMap.on("mouseleave", "commercial-fill", () => {
+      setHighlight("");
+      streetMap.getCanvas().style.cursor = "";
+      tooltip.remove();
+    });
+    streetMap.on("click", "commercial-fill", (event) => {
+      toggleSelection(event.features[0].properties.code);
+    });
+  }
+
+  function prepareStreetMap() {
+    if (streetState !== "idle") return;
+    streetState = "loading";
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = mapLibrary + "maplibre-gl.css";
+    document.head.append(css);
+    const fail = () => {
+      if (streetState === "ready") return;
+      streetState = "fallback";
+      mapsStatus();
+    };
+    const timer = setTimeout(fail, 12000);
+    const script = document.createElement("script");
+    script.src = mapLibrary + "maplibre-gl.js";
+    script.addEventListener("error", () => {
+      clearTimeout(timer);
+      fail();
+    });
+    script.addEventListener("load", () => {
+      try {
+        const district = districtByName.get(state.district);
+        const bounds = district ? district.bounds : cityBounds;
+        streetMap = new maplibregl.Map({
+          container: streetContainer, style: mapStyle, center: lngLat((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2),
+          zoom: district ? 13 : 10, minZoom: 10, maxZoom: 18, pitchWithRotate: false, dragRotate: false,
+          scrollZoom: false, localIdeographFontFamily: '"Malgun Gothic", "Noto Sans KR", sans-serif',
+          transformStyle: (_previous, style) => ({
+            ...style,
+            layers: style.layers.map((layer) => {
+              const field = layer.layout?.["text-field"];
+              if (layer.type !== "symbol" || !JSON.stringify(field ?? "").includes("name")) return layer;
+              return { ...layer, layout: { ...layer.layout, "text-field": ["coalesce", ["get", "name:ko"], ["get", "name:nonlatin"], ["get", "name"], ["get", "name:latin"], ["get", "name:en"]] } };
+            })
+          })
+        });
+        streetMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+        streetMap.once("load", () => {
+          prepareStreetLayers();
+          clearTimeout(timer);
+          streetState = "ready";
+          mapsStatus();
+          refreshStreet(visibleAreas(), true);
+        });
+        streetMap.on("error", () => { if (!streetMap.isStyleLoaded()) fail(); });
+      } catch {
+        clearTimeout(timer);
+        fail();
+      }
+    });
+    document.head.append(script);
+  }
+  function renderMaps(shown, fit) {
+    renderDistrictMap();
+    if (state.district) {
+      renderFallback(shown);
+      prepareStreetMap();
+      refreshStreet(shown, fit);
+    } else if (streetState === "ready") {
+      showStations([]);
+    }
+    mapsStatus();
+  }
+
+
   function makeRow(area) {
     const selected = state.selected.includes(area.code);
-    const isPreview = state.preview === area.code && !state.cityView;
     const reason = unavailable(area);
-    const row = element("li", "result-row" + (isPreview ? " is-preview" : ""));
-    const name = element("div");
+    const row = element("li", "result-row");
+    const card = button("area-card", "", () => toggleSelection(area.code));
+    card.disabled = !selected && (Boolean(reason) || state.selected.length >= allowedMax);
+    card.setAttribute("aria-pressed", String(selected));
+    card.dataset.key = "area-" + area.code;
+    const name = element("span");
     name.append(element("strong", "area-name", area.name));
     const parts = [area.dong, area.category, area.stores == null ? "" : "카페 " + area.stores + "곳", reason].filter(Boolean);
-    const meta = element("span", "area-sub");
-    parts.forEach((part, index) => {
-      if (index) meta.append(element("span", "meta-divider", "/"));
-      meta.append(document.createTextNode(part));
-    });
-    name.append(meta);
-    const actions = element("div", "row-actions");
-    const position = button("control", isPreview ? "위치 닫기" : "위치 보기", () => showArea(area.code));
-    position.setAttribute("aria-label", area.name + (isPreview ? " 위치 닫기" : " 위치 보기"));
-    position.dataset.key = "position-" + area.code;
-    const pick = button("control pick", selected ? "담음" : reason ? "자료 부족" : "담기", () => toggleSelection(area.code));
-    pick.disabled = !selected && (Boolean(reason) || state.selected.length >= allowedMax);
-    pick.setAttribute("aria-label", area.name + (selected ? " 담기 해제" : reason ? " " + reason : " 담기"));
-    pick.setAttribute("aria-pressed", String(selected));
-    pick.dataset.key = "pick-" + area.code;
-    actions.append(position, pick);
-    row.append(name, actions);
+    name.append(element("span", "area-sub", parts.join(" / ")));
+    const indicator = element("span", "card-indicator", selected ? "✓" : "");
+    indicator.setAttribute("aria-hidden", "true");
+    card.append(name, indicator);
+    card.addEventListener("pointerenter", () => setHighlight(area.code));
+    card.addEventListener("pointerleave", () => setHighlight(""));
+    card.addEventListener("focus", () => setHighlight(area.code));
+    card.addEventListener("blur", () => setHighlight(""));
+    row.append(card);
     return row;
   }
   function renderList(shown) {
@@ -466,39 +678,25 @@ dialog form{text-align:right}
       : chips.length === allowedMax ? "5곳을 모두 담았어요. 바꾸려면 후보를 하나 빼 주세요."
       : "다른 구나 동을 둘러봐도 담은 후보는 유지돼요.";
   }
-  function render() {
+
+  function render(fit = false) {
     const shown = visibleAreas();
-    renderMap(shown);
+    renderMaps(shown, fit);
     renderList(shown);
     renderTray();
   }
   districtSelect.addEventListener("change", () => selectDistrict(districtSelect.value));
-  byId("city-view").addEventListener("click", () => {
-    state.cityView = true;
-    state.preview = "";
-    render();
-  });
-  byId("district-view").addEventListener("click", () => {
-    state.preview = "";
-    render();
-  });
-  byId("list-jump").addEventListener("click", () => scrollToPanel("list-panel"));
-  byId("outlines").addEventListener("change", (event) => {
-    state.showOutlines = event.target.checked;
-    renderMap(visibleAreas());
-  });
   for (const [field, node] of Object.entries({ dong: dongSelect, station: stationSelect, query })) {
     node.addEventListener(field === "query" ? "input" : "change", () => {
       state[field] = node.value;
-      state.preview = "";
-      if (field === "station" && node.value) state.cityView = false;
+      setHighlight("");
       results.scrollTop = 0;
-      render();
+      render(field !== "query");
     });
   }
   byId("reset-filters").addEventListener("click", () => {
     resetFilters();
-    render();
+    render(true);
     query.focus();
   });
   byId("review").addEventListener("click", () => {
