@@ -113,7 +113,6 @@ dialog form{text-align:right}
 .area-path.is-control{pointer-events:visiblePainted;cursor:pointer}
 .area-path.is-control:hover,.area-path.is-hovered{fill-opacity:.35;stroke-width:2}
 .area-path.is-selected{fill:#226bd0;fill-opacity:.37;stroke:#1756ad;stroke-width:2.2}
-.area-path.is-unavailable{fill:#89949b;stroke:#7e8b95;fill-opacity:.12}
 .list-panel{height:545px;min-height:0;max-height:none;border-left:1px solid var(--line)}
 .list-head{padding:14px 15px 12px}
 .list-head h3{margin:0;font-size:1rem}
@@ -143,8 +142,6 @@ dialog form{text-align:right}
 .area-tooltip .maplibregl-popup-content,.fallback-name{padding:5px 9px;border:1px solid #9bd2c7;border-radius:7px;background:#fff;color:#164b45;font:750 13px/1.4 "Malgun Gothic",system-ui,sans-serif;box-shadow:0 2px 8px #19384a25}
 .fallback-name{position:absolute;pointer-events:none;z-index:1;transform:translate(-50%,-115%);width:max-content;max-width:80%}
 
-.street-legend{position:absolute;z-index:2;left:10px;bottom:10px;display:flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid #dfe7ee;border-radius:6px;background:#fffffff0;color:#40566b;font-size:12px;pointer-events:none}
-.street-legend::before{content:"";width:7px;height:7px;border-radius:50%;background:#6854a0}
 </style>
 </head>
 <body>
@@ -181,7 +178,6 @@ dialog form{text-align:right}
         <div class="map-frame street-frame">
           <svg id="area-fallback" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="상권 경계 지도" hidden></svg>
           <div id="street-map" class="street-map" aria-label="도로와 역이 보이는 상권 지도" aria-hidden="true"></div>
-          <span id="street-legend" class="street-legend" hidden>지하철역</span>
           <span id="fallback-name" class="fallback-name" hidden></span>
           <p id="street-status" class="street-status" role="status" hidden></p>
           <p id="street-empty" class="empty">위 지도에서 구를 선택하면 해당 구의 상세 지도가 나와요.</p>
@@ -195,7 +191,7 @@ dialog form{text-align:right}
             <label class="search-wrap">상권 찾기<input id="query" type="search" autocomplete="off" placeholder="상권 이름으로 검색"></label>
           </div>
           <div id="result-head" class="result-head" hidden>
-            <span><strong id="results-count"></strong> <span id="results-caption"></span></span>
+            <span><strong id="results-count"></strong></span>
             <button id="reset-filters" type="button" class="clear" hidden>검색 지우기</button>
           </div>
           <ul id="results" class="results" aria-label="후보 상권 목록" hidden></ul>
@@ -240,11 +236,13 @@ dialog form{text-align:right}
   for (const area of data.areas) areasByDistrict.get(area.district).push(area);
   const state = { district: "", query: "", selected: [] };
 
-  function unavailable(area) {
-    if (area.stores == null) return "카페 수 자료 없음";
-    if (area.stores < data.minStores) return "카페 3곳 미만";
-    if (!area.hasSales) return "매출 자료 없음";
-    return "";
+
+  function dataNotes(area) {
+    const notes = [];
+    if (area.stores == null) notes.push("카페 수 자료 없음");
+    else if (area.stores < data.minStores) notes.push("카페 3곳 미만");
+    if (!area.hasSales) notes.push("매출 자료 없음");
+    return notes;
   }
   function districtAreas() {
     return areasByDistrict.get(state.district) || [];
@@ -257,7 +255,7 @@ dialog form{text-align:right}
     return districtAreas().filter((area) => normalize(area.name).includes(search));
   }
   for (const areas of areasByDistrict.values()) {
-    areas.sort((a, b) => Number(Boolean(unavailable(a))) - Number(Boolean(unavailable(b))) || compareNames(a.name, b.name));
+    areas.sort((a, b) => compareNames(a.name, b.name));
   }
 
   function element(tag, className, value) {
@@ -306,9 +304,8 @@ dialog form{text-align:right}
       state.selected.splice(position, 1);
       byId("announcement").textContent = area.name + " 선택을 해제했어요.";
     } else {
-      if (unavailable(area)) return;
       if (state.selected.length >= allowedMax) {
-        byId("announcement").textContent = "이미 5곳을 담았어요.";
+        byId("announcement").textContent = "이미 5곳을 담았어요. 오른쪽 목록이나 담은 후보에서 하나를 빼 주세요.";
         return;
       }
       state.selected.push(code);
@@ -383,7 +380,7 @@ dialog form{text-align:right}
   const streetContainer = byId("street-map");
   const streetStatus = byId("street-status");
   const mapLibrary = "https://unpkg.com/maplibre-gl@5.15.0/dist/";
-  const mapStyle = "https://tiles.openfreemap.org/styles/bright";
+  const mapStyle = "https://tiles.openfreemap.org/styles/positron";
   const geometryByCode = new Map();
   let streetMap;
   let streetState = "idle";
@@ -422,7 +419,6 @@ dialog form{text-align:right}
     byId("street-empty").hidden = open;
     fallback.toggleAttribute("hidden", !open || live);
     streetStatus.hidden = !open || live;
-    byId("street-legend").hidden = !live;
     streetStatus.textContent = streetState === "fallback"
       ? "배경 지도를 불러오지 못했어요. 상권 경계는 선택할 수 있어요."
       : "도로와 역이 표시된 지도를 불러오는 중이에요.";
@@ -434,7 +430,8 @@ dialog form{text-align:right}
       const area = areaByCode.get(code);
       if (area.district === state.district) withSelected.set(code, area);
     }
-    return [...withSelected.values()].sort((a, b) => Number(state.selected.includes(a.code)) - Number(state.selected.includes(b.code)));
+    const extent = ({ bounds: [left, top, right, bottom] }) => (right - left) * (bottom - top);
+    return [...withSelected.values()].sort((a, b) => extent(b) - extent(a));
   }
   function areaMapBounds() {
     return districtByName.get(state.district).bounds;
@@ -450,16 +447,15 @@ dialog form{text-align:right}
     }
     for (const area of areas) {
       const selected = state.selected.includes(area.code);
-      const reason = unavailable(area);
       const path = svg("path", {
         d: area.outline,
-        class: "area-path" + (reason ? " is-unavailable" : " is-control") + (selected ? " is-selected" : ""),
+        class: "area-path is-control" + (selected ? " is-selected" : ""),
         "data-code": area.code, "aria-label": area.name
       });
       path.addEventListener("pointerenter", () => setHighlight(area.code));
       path.addEventListener("pointerleave", () => setHighlight(""));
       path.classList.toggle("is-hovered", area.code === highlighted);
-      if (!reason) path.addEventListener("click", () => toggleSelection(area.code));
+      path.addEventListener("click", () => toggleSelection(area.code));
       layers.append(path);
     }
     fallback.replaceChildren(layers);
@@ -473,31 +469,18 @@ dialog form{text-align:right}
   }
 
 
-  function showStations() {
-    const stationIds = new Set(districtAreas().flatMap((area) => area.stations));
-    const names = new Set();
-    const features = [];
-    for (const index of stationIds) {
-      const station = data.stations[index];
-      if (names.has(station.name)) continue;
-      names.add(station.name);
-      features.push({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: lngLat(...station.center) } });
-    }
-    streetMap.getSource("district-stations").setData({ type: "FeatureCollection", features });
-  }
   function refreshStreet(shown, fit) {
     if (streetState !== "ready" || !state.district) return;
     streetMap.getSource("commercial-areas").setData({
       type: "FeatureCollection",
       features: mapAreas(shown).map((area) => ({
         type: "Feature", id: area.code, geometry: geometryFor(area),
-        properties: { code: area.code, name: area.name, selected: state.selected.includes(area.code), eligible: !unavailable(area) }
+        properties: { code: area.code, name: area.name, selected: state.selected.includes(area.code) }
       }))
     });
     if (fit) {
       streetMap.resize();
       fitStreet();
-      showStations();
     }
   }
 
@@ -547,21 +530,20 @@ dialog form{text-align:right}
   function prepareStreetLayers() {
     streetMap.addSource("commercial-areas", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const selected = ["get", "selected"];
-    const eligible = ["get", "eligible"];
     const hover = ["boolean", ["feature-state", "hover"], false];
     const firstLabel = streetMap.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
     streetMap.addLayer({
       id: "commercial-fill", type: "fill", source: "commercial-areas",
       paint: {
-        "fill-color": ["case", hover, "#0d8a7b", selected, "#1b63c5", eligible, "#387bc6", "#778895"],
-        "fill-opacity": ["case", hover, 0.38, selected, 0.29, eligible, 0.12, 0.08],
+        "fill-color": ["case", hover, "#0d8a7b", selected, "#1b63c5", "#387bc6"],
+        "fill-opacity": ["case", hover, 0.38, selected, 0.29, 0.12],
         "fill-outline-color": "transparent"
       }
     }, firstLabel);
     streetMap.addLayer({
       id: "commercial-line", type: "line", source: "commercial-areas",
       paint: {
-        "line-color": ["case", selected, "#1552a6", eligible, "#3776b7", "#899aa7"],
+        "line-color": ["case", selected, "#1552a6", "#3776b7"],
         "line-width": ["case", selected, 2.1, 1.05]
       }
     }, firstLabel);
@@ -573,26 +555,32 @@ dialog form{text-align:right}
         "line-opacity": ["case", hover, 1, 0]
       }
     });
-    streetMap.addSource("district-stations", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    streetMap.addLayer({
-      id: "station-location", type: "circle", source: "district-stations",
-      paint: { "circle-color": "#6854a0", "circle-radius": 3.5, "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 }
-    }, firstLabel);
-
     areaPopup = new maplibregl.Popup({
       closeButton: false, closeOnClick: false, focusAfterOpen: false, className: "area-tooltip", offset: 10
     });
-    streetMap.on("mousemove", "commercial-fill", (event) => {
-      const area = areaByCode.get(event.features[0].properties.code);
-      setHighlight(area.code);
-      streetMap.getCanvas().style.cursor = unavailable(area) ? "" : "pointer";
+
+    function areaAt(point) {
+      const polygon = streetMap.queryRenderedFeatures(point, { layers: ["commercial-fill"] })[0];
+      if (polygon) return polygon.properties.code;
+      const tolerance = 4;
+      const boundary = streetMap.queryRenderedFeatures([
+        [point.x - tolerance, point.y - tolerance],
+        [point.x + tolerance, point.y + tolerance]
+      ], { layers: ["commercial-line"] })[0];
+      return boundary?.properties.code || "";
+    }
+    streetMap.on("mousemove", (event) => {
+      const code = areaAt(event.point);
+      setHighlight(code);
+      streetMap.getCanvas().style.cursor = code ? "pointer" : "";
     });
-    streetMap.on("mouseleave", "commercial-fill", () => {
+    streetMap.getCanvas().addEventListener("mouseleave", () => {
       setHighlight("");
       streetMap.getCanvas().style.cursor = "";
     });
-    streetMap.on("click", "commercial-fill", (event) => {
-      toggleSelection(event.features[0].properties.code);
+    streetMap.on("click", (event) => {
+      const code = areaAt(event.point);
+      if (code) toggleSelection(code);
     });
   }
 
@@ -635,26 +623,35 @@ dialog form{text-align:right}
         });
         streetMap.on("error", () => { if (!streetMap.isStyleLoaded()) fail(); });
         streetMap.setStyle(mapStyle, {
+
           transformStyle: (_previous, style) => {
-            const labels = ["coalesce", ["get", "name:ko"], ["get", "name:nonlatin"], ["get", "name"], ["get", "name:latin"], ["get", "name:en"]];
+            const names = ["coalesce", ["get", "name:ko"], ["get", "name:nonlatin"], ["get", "name"], ["get", "name:latin"], ["get", "name:en"]];
             const layers = style.layers.map((layer) => {
               const field = layer.layout?.["text-field"];
               if (layer.type !== "symbol" || !JSON.stringify(field ?? "").includes("name")) return layer;
-              const layout = { ...layer.layout, "text-field": labels };
-              if (layer.id === "poi_transit") {
-                return { ...layer, layout, filter: ["==", ["get", "class"], "rail"] };
-              }
-              return { ...layer, layout };
+              return { ...layer, layout: { ...layer.layout, "text-field": names } };
             });
-            const poi = layers.find((layer) => layer.id === "poi_r1");
-            if (poi) {
-              const facility = {
-                ...poi, id: "key-facilities", minzoom: 13.2, maxzoom: 15,
-                filter: ["match", ["get", "class"], ["hospital", "school", "college", "library", "town_hall", "park", "police"], true, false],
-                layout: { ...poi.layout, "icon-size": 0.86, "text-size": 11 }
-              };
-              layers.splice(layers.indexOf(poi), 0, facility);
-            }
+            const poi = {
+              type: "symbol", source: "openmaptiles", "source-layer": "poi",
+              paint: { "text-color": "#354b62", "text-halo-color": "#fff", "text-halo-width": 1.4 }
+            };
+            layers.push({
+              ...poi, id: "basemap-stations", minzoom: 11.5,
+              filter: ["match", ["get", "class"], ["rail", "railway"], true, false],
+              layout: {
+                "icon-image": "railway_metro", "icon-size": 0.92,
+                "text-field": names, "text-font": ["Noto Sans Regular"],
+                "text-size": 12, "text-anchor": "top", "text-offset": [0, 0.85], "text-optional": true
+              }
+            }, {
+              ...poi, id: "basemap-facilities", minzoom: 13,
+              filter: ["match", ["get", "class"], ["hospital", "school", "college", "library", "park", "police"], true, false],
+              layout: {
+                "icon-image": ["get", "class"], "icon-size": 0.8,
+                "text-field": names, "text-font": ["Noto Sans Regular"],
+                "text-size": 11, "text-anchor": "top", "text-offset": [0, 0.85], "text-optional": true
+              }
+            });
             return { ...style, layers };
           }
         });
@@ -678,15 +675,15 @@ dialog form{text-align:right}
 
   function makeRow(area) {
     const selected = state.selected.includes(area.code);
-    const reason = unavailable(area);
+    const notes = dataNotes(area);
     const row = element("li", "result-row");
     const card = button("area-card" + (area.code === highlighted ? " is-hovered" : ""), "", () => toggleSelection(area.code));
-    card.disabled = !selected && (Boolean(reason) || state.selected.length >= allowedMax);
+    card.disabled = !selected && state.selected.length >= allowedMax;
     card.setAttribute("aria-pressed", String(selected));
     card.dataset.key = "area-" + area.code;
     const name = element("span");
     name.append(element("strong", "area-name", area.name));
-    const parts = [area.dong, area.category, area.stores == null ? "" : "카페 " + area.stores + "곳", reason].filter(Boolean);
+    const parts = [area.dong, area.category, area.stores == null ? "" : "카페 " + area.stores + "곳", ...notes].filter(Boolean);
     name.append(element("span", "area-sub", parts.join(" / ")));
     const indicator = element("span", "card-indicator", selected ? "✓" : "");
     indicator.setAttribute("aria-hidden", "true");
@@ -707,7 +704,6 @@ dialog form{text-align:right}
     byId("list-title").textContent = isOpen ? state.district + " 상권" : "상권 목록";
     if (!isOpen) return;
     byId("results-count").textContent = shown.length.toLocaleString("ko-KR") + "곳";
-    byId("results-caption").textContent = "중 " + shown.filter((area) => !unavailable(area)).length.toLocaleString("ko-KR") + "곳 담기 가능";
     byId("reset-filters").hidden = !state.query;
     const focused = results.contains(document.activeElement) ? document.activeElement.dataset.key : "";
     const scroll = results.scrollTop;
@@ -761,7 +757,7 @@ dialog form{text-align:right}
     const rows = state.selected.map((code) => {
       const area = areaByCode.get(code);
       const item = element("li");
-      item.append(element("strong", "", area.name), document.createTextNode(" "), element("small", "", [area.district, area.dong].filter(Boolean).join(" ")));
+      item.append(element("strong", "", area.name), document.createTextNode(" "), element("small", "", [area.district, area.dong, ...dataNotes(area)].filter(Boolean).join(" / ")));
       return item;
     });
     byId("review-list").replaceChildren(...rows);
