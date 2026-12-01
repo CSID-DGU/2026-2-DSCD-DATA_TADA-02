@@ -142,6 +142,14 @@ dialog form{text-align:right}
 .area-tooltip .maplibregl-popup-content,.fallback-name{padding:5px 9px;border:1px solid #9bd2c7;border-radius:7px;background:#fff;color:#164b45;font:750 13px/1.4 "Malgun Gothic",system-ui,sans-serif;box-shadow:0 2px 8px #19384a25}
 .fallback-name{position:absolute;pointer-events:none;z-index:1;transform:translate(-50%,-115%);width:max-content;max-width:80%}
 
+
+.district-links{position:absolute;inset:0;z-index:2;pointer-events:none}
+.district-link{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;
+  border:1px solid #b5c8db;border-radius:7px;padding:4px 9px;white-space:nowrap;background:#f8fbfff2;
+  color:#385472;font-weight:760;font-size:.8rem;box-shadow:0 1px 4px #24425e12}
+.district-link:hover,.district-link:focus-visible,.district-link.is-hovered{background:#dcecff;border-color:#75a4d7;color:#174978}
+#area-fallback .district-path.is-context{pointer-events:visiblePainted}
+#area-fallback .district-path.is-context:hover{fill:#cfdef0;stroke:#608fbf}
 </style>
 </head>
 <body>
@@ -170,7 +178,7 @@ dialog form{text-align:right}
       <div class="panel-head selection-heading">
         <div>
           <h2 id="selection-title" tabindex="-1">상권 선택</h2>
-          <p>휠로 지도를 확대하고, 상권에 마우스를 올려 위치와 이름을 확인하세요. 클릭하면 선택하거나 해제할 수 있어요.</p>
+          <p>휠로 지도를 확대하고, 상권에 마우스를 올려 위치와 이름을 확인하세요. 클릭하면 선택하거나 해제할 수 있어요. 다른 구는 경계 안이나 구 이름을 누르면 이동해요.</p>
         </div>
         <a class="change-district" href="#map-panel">구 바꾸기</a>
       </div>
@@ -178,6 +186,7 @@ dialog form{text-align:right}
         <div class="map-frame street-frame">
           <svg id="area-fallback" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="상권 경계 지도" hidden></svg>
           <div id="street-map" class="street-map" aria-label="도로와 역이 보이는 상권 지도" aria-hidden="true"></div>
+          <div id="district-links" class="district-links" aria-label="지도에 보이는 다른 자치구"></div>
           <span id="fallback-name" class="fallback-name" hidden></span>
           <p id="street-status" class="street-status" role="status" hidden></p>
           <p id="street-empty" class="empty">위 지도에서 구를 선택하면 해당 구의 상세 지도가 나와요.</p>
@@ -289,12 +298,12 @@ dialog form{text-align:right}
     results.scrollTop = 0;
   }
 
-  function selectDistrict(district) {
+  function selectDistrict(district, scroll = true) {
     state.district = districtByName.has(district) ? district : "";
     resetSearch();
     districtSelect.value = state.district;
     render(true);
-    if (state.district) byId("selection-panel").scrollIntoView({ block: "start" });
+    if (scroll && state.district) byId("selection-panel").scrollIntoView({ block: "start" });
   }
   function toggleSelection(code) {
     const area = areaByCode.get(code);
@@ -344,7 +353,10 @@ dialog form{text-align:right}
       const x = Math.max(baseX, Math.min(baseX + baseW - width, at.x - (at.x - current.x) * ratio));
       const y = Math.max(baseY, Math.min(baseY + baseH - height, at.y - (at.y - current.y) * ratio));
       svgMap.setAttribute("viewBox", [x, y, width, height].join(" "));
-      if (svgMap === fallback && highlighted) showFallbackName(areaByCode.get(highlighted));
+      if (svgMap === fallback) {
+        if (highlighted) showFallbackName(areaByCode.get(highlighted));
+        renderDistrictLinks();
+      }
     }, { passive: false });
   }
 
@@ -381,7 +393,7 @@ dialog form{text-align:right}
   const streetStatus = byId("street-status");
   const mapLibrary = "https://unpkg.com/maplibre-gl@5.15.0/dist/";
   const mapStyle = "https://tiles.openfreemap.org/styles/positron";
-  const geometryByCode = new Map();
+  const geometryCache = new WeakMap();
   let streetMap;
   let streetState = "idle";
   let highlighted = "";
@@ -395,9 +407,9 @@ dialog form{text-align:right}
       return total + point[0] * next[1] - next[0] * point[1];
     }, 0);
   }
-  function geometryFor(area) {
-    if (geometryByCode.has(area.code)) return geometryByCode.get(area.code);
-    const rings = [...area.outline.matchAll(/M([^Z]+)Z/g)].map((match) =>
+  function geometryFor(region) {
+    if (geometryCache.has(region)) return geometryCache.get(region);
+    const rings = [...region.outline.matchAll(/M([^Z]+)Z/g)].map((match) =>
       match[1].split("L").map((point) => lngLat(...point.split(",").map(Number))));
     const outerSign = Math.sign(signedArea(rings[0]));
     const polygons = [];
@@ -407,8 +419,69 @@ dialog form{text-align:right}
       else polygons.at(-1).push(ring);
     }
     const geometry = { type: "MultiPolygon", coordinates: polygons };
-    geometryByCode.set(area.code, geometry);
+    geometryCache.set(region, geometry);
     return geometry;
+  }
+
+
+  const districtLinks = byId("district-links");
+  const hitContext = document.createElement("canvas").getContext("2d");
+  const districtPaths = new Map(data.districts.map((district) => [district.name, new Path2D(district.outline)]));
+  const svgPoint = ([lon, lat]) => [(lon - 126.76) * longitudeScale, (37.705 - lat) * 2000];
+  function renderDistrictLinks() {
+    districtLinks.replaceChildren();
+    if (!state.district) return;
+    const showStreet = streetState === "ready";
+    const matrix = showStreet ? null : fallback.getScreenCTM();
+    if (!showStreet && !matrix) return;
+    const frame = districtLinks.getBoundingClientRect();
+    const project = (p) => {
+      if (showStreet) return streetMap.project(lngLat(...p));
+      const point = new DOMPoint(...p).matrixTransform(matrix);
+      return { x: point.x - frame.left, y: point.y - frame.top };
+    };
+    const unproject = (x, y) => {
+      if (showStreet) return svgPoint(streetMap.unproject([x,y]).toArray());
+      const point = new DOMPoint(x + frame.left, y + frame.top).matrixTransform(matrix.inverse());
+      return [point.x, point.y];
+    };
+    const canShow = ({x,y}) => x >= 45 && x <= frame.width - 45 && y >= 48 && y <= frame.height - 32;
+    const next = data.districts.filter((district) => district.name !== state.district);
+    const points = new Map();
+    const choices = new Map();
+    for (const district of next) {
+      const point = project(district.label);
+      points.set(district.name, point);
+      if (canShow(point)) choices.set(district.name, {point, distance: 0});
+    }
+    for (let y = 52; y <= frame.height - 35; y += 30) {
+      for (let x = 49; x <= frame.width - 48; x += 36) {
+        const [gx,gy] = unproject(x,y);
+        for (const district of next) {
+          const [left,top,right,bottom] = district.bounds;
+          if (gx < left || gx > right || gy < top || gy > bottom) continue;
+          const label = points.get(district.name);
+          const distance = Math.hypot(x - label.x, y - label.y);
+          if ((choices.get(district.name)?.distance ?? Infinity) <= distance) continue;
+          if (!hitContext.isPointInPath(districtPaths.get(district.name), gx, gy, "evenodd")) continue;
+          choices.set(district.name, {point: {x,y}, distance});
+        }
+      }
+    }
+    const placed = [];
+    for (const [name, {point}] of [...choices].sort((a,b) => a[1].distance - b[1].distance)) {
+      if (placed.some((other) => Math.abs(other.x - point.x) < 86 && Math.abs(other.y - point.y) < 30)) continue;
+      const link = button("district-link", name, () => {
+        selectDistrict(name, false);
+        byId("selection-title").focus({ preventScroll: true });
+      });
+      link.dataset.district = name;
+      link.setAttribute("aria-label", name + " 상권 보기");
+      link.style.left = point.x + "px";
+      link.style.top = point.y + "px";
+      districtLinks.append(link);
+      placed.push(point);
+    }
   }
 
   function mapsStatus() {
@@ -443,7 +516,9 @@ dialog form{text-align:right}
     const layers = document.createDocumentFragment();
     for (const district of data.districts) {
       const style = district.name === state.district ? "is-picked" : "is-context";
-      layers.append(svg("path", { d: district.outline, class: "district-path " + style, "fill-rule": "evenodd" }));
+      const path = svg("path", { d: district.outline, class: "district-path " + style, "fill-rule": "evenodd", "data-district": district.name });
+      if (district.name !== state.district) path.addEventListener("click", () => selectDistrict(district.name, false));
+      layers.append(path);
     }
     for (const area of areas) {
       const selected = state.selected.includes(area.code);
@@ -479,6 +554,9 @@ dialog form{text-align:right}
       }))
     });
     if (fit) {
+      const other = ["!=", ["get", "name"], state.district];
+      streetMap.setFilter("district-context-fill", other);
+      streetMap.setFilter("district-context-line", other);
       streetMap.resize();
       fitStreet();
     }
@@ -532,6 +610,21 @@ dialog form{text-align:right}
     const selected = ["get", "selected"];
     const hover = ["boolean", ["feature-state", "hover"], false];
     const firstLabel = streetMap.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+
+    streetMap.addSource("district-context", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: data.districts.map((district) => ({
+        type: "Feature", id: district.name, geometry: geometryFor(district), properties: { name: district.name }
+      })) }
+    });
+    streetMap.addLayer({
+      id: "district-context-fill", type: "fill", source: "district-context",
+      paint: { "fill-color": "#86a8cd", "fill-opacity": 0.095 }
+    }, firstLabel);
+    streetMap.addLayer({
+      id: "district-context-line", type: "line", source: "district-context",
+      paint: { "line-color": "#829fba", "line-width": 1.45, "line-dasharray": [3, 2] }
+    }, firstLabel);
     streetMap.addLayer({
       id: "commercial-fill", type: "fill", source: "commercial-areas",
       paint: {
@@ -561,27 +654,44 @@ dialog form{text-align:right}
 
     function areaAt(point) {
       const polygon = streetMap.queryRenderedFeatures(point, { layers: ["commercial-fill"] })[0];
-      if (polygon) return polygon.properties.code;
+      if (polygon && areaByCode.get(polygon.properties.code).district === state.district) return polygon.properties.code;
       const tolerance = 4;
       const boundary = streetMap.queryRenderedFeatures([
         [point.x - tolerance, point.y - tolerance],
         [point.x + tolerance, point.y + tolerance]
       ], { layers: ["commercial-line"] })[0];
-      return boundary?.properties.code || "";
+      const code = boundary?.properties.code;
+      return code && areaByCode.get(code).district === state.district ? code : "";
+    }
+
+    function districtAt(point) {
+      return streetMap.queryRenderedFeatures(point, { layers: ["district-context-fill"] })[0]?.properties.name || "";
     }
     streetMap.on("mousemove", (event) => {
       const code = areaAt(event.point);
       setHighlight(code);
-      streetMap.getCanvas().style.cursor = code ? "pointer" : "";
+      const district = code ? "" : districtAt(event.point);
+      streetMap.getCanvas().style.cursor = code || district ? "pointer" : "";
+      byId("district-links").querySelectorAll(".district-link").forEach((link) =>
+        link.classList.toggle("is-hovered", link.dataset.district === district));
     });
     streetMap.getCanvas().addEventListener("mouseleave", () => {
       setHighlight("");
       streetMap.getCanvas().style.cursor = "";
+      districtLinks.querySelectorAll(".is-hovered").forEach((link) => link.classList.remove("is-hovered"));
     });
     streetMap.on("click", (event) => {
       const code = areaAt(event.point);
-      if (code) toggleSelection(code);
+      if (code) {
+        toggleSelection(code);
+        return;
+      }
+      const district = districtAt(event.point);
+      if (district) selectDistrict(district, false);
     });
+    streetMap.on("movestart", () => districtLinks.replaceChildren());
+    streetMap.on("moveend", renderDistrictLinks);
+    streetMap.on("resize", renderDistrictLinks);
   }
 
   function prepareStreetMap() {
@@ -595,6 +705,7 @@ dialog form{text-align:right}
       if (streetState === "ready") return;
       streetState = "fallback";
       mapsStatus();
+      renderDistrictLinks();
     };
     const timer = setTimeout(fail, 12000);
     const script = document.createElement("script");
@@ -620,6 +731,7 @@ dialog form{text-align:right}
           streetState = "ready";
           mapsStatus();
           refreshStreet(visibleAreas(), true);
+          renderDistrictLinks();
         });
         streetMap.on("error", () => { if (!streetMap.isStyleLoaded()) fail(); });
         streetMap.setStyle(mapStyle, {
@@ -670,6 +782,7 @@ dialog form{text-align:right}
       refreshStreet(shown, fit);
     }
     mapsStatus();
+    if (fit) renderDistrictLinks();
   }
 
 
@@ -740,6 +853,7 @@ dialog form{text-align:right}
     renderTray();
   }
   districtSelect.addEventListener("change", () => selectDistrict(districtSelect.value));
+  window.addEventListener("resize", renderDistrictLinks);
   addWheelZoom(map, () => cityView);
   addWheelZoom(fallback, () => viewport(areaMapBounds(), 10, 36));
   query.addEventListener("input", () => {
