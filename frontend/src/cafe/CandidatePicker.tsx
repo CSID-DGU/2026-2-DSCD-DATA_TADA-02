@@ -81,7 +81,7 @@ function DistrictMap({ district, dong, hoveredDistrict, areas, picks, active, on
     </svg>}
     {district && <div hidden={!mapDistrict}>
       <Suspense fallback={<div className="candidate-street-frame"><p className="candidate-map-status" role="status">상권 지도를 불러오는 중이에요.</p></div>}>
-        <CandidateStreetMap district={district} dong={dong} areas={current} picks={picks} active={active}
+        <CandidateStreetMap district={district} dong={dong} areas={areas} picks={picks} active={active}
           onActive={onActive} onDistrict={onDistrict} onToggle={onToggle} />
       </Suspense>
     </div>}

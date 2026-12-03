@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { OPEN_STREET_MAP } from './mapTiles';
 import { MIN_STORES } from './matching.mjs';
 import type { Area, Rental, Store } from './types';
 
@@ -8,8 +9,8 @@ const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 
 function baseMap(element: HTMLDivElement, center: L.LatLngExpression, zoom: number) {
   const map = L.map(element, { preferCanvas: true }).setView(center, zoom);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+  L.tileLayer(OPEN_STREET_MAP.url, {
+    maxZoom: OPEN_STREET_MAP.maxZoom, attribution: OPEN_STREET_MAP.attribution,
   }).addTo(map);
   L.control.scale({ imperial: false }).addTo(map);
   return map;
