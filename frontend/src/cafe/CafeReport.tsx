@@ -2,16 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { CompetitionChart } from '../Charts';
 import {
-  CONCERNS, METRICS, cityPosition, daysInQuarter, measure, metricValue, money, offsetQuarter, percent, percentChange, quarterLabel, salesTimeline,
+  CONCERNS, METRICS, cityPosition, daysInQuarter, measure, metricValue, offsetQuarter, percent, percentChange, quarterLabel, salesTimeline,
   type Concern,
 } from '../cafeMetrics';
 import type { Area, Bin, Detail, MarketArea } from '../types';
-import { Timeline } from './CafeCharts';
+import { CafeDemandCharts, CafeSalesChart } from './CafeDetailCharts';
 import type { ReportSection } from './CafeComparison';
 import CafeLocations from './CafeLocations';
 
 const SECTION_NAMES: Record<ReportSection, string> = {
-  overview: '상권 요약', sales: '매출과 전망', demand: '손님', competition: '카페 수', rent: '임대료와 주변', checklist: '현장 체크리스트',
+  overview: '종합해설', sales: '매출과 전망', demand: '손님', competition: '점포 수', rent: '임대료와 주변', checklist: '현장 체크리스트',
 };
 const QUESTIONS: Record<ReportSection, string> = {
   overview: '상권의 전체적인 상황은 어떨까?', sales: METRICS.sales.title, demand: METRICS.demand.title,
@@ -26,70 +26,67 @@ function Stats({ items }: { items: [label: string, value: ReactNode, caption?: s
 const strongest = (bins: Bin[] | undefined) => bins?.filter(bin => bin.value != null)
   .sort((a, b) => b.value! - a.value!)[0]?.label;
 
-function Demand({ detail }: { detail: Detail }) {
+function Demand({ detail, city }: { detail: Detail; city: number[] }) {
   const [mode, setMode] = useState<'transactions' | 'floating_population'>('transactions');
   const tx = detail.demand.transactions;
   const pop = detail.demand.floating_population;
   const days = daysInQuarter(detail.meta.quarter);
   const bins = detail.demand[mode];
+  const daily = metricValue('demand', detail.current, detail.meta.quarter);
   const peak = (weekday: Bin[] | undefined, time: Bin[] | undefined) =>
     [strongest(weekday), strongest(time)].filter(Boolean).join(' / ') || '자료 없음';
 
   return <>
     <Stats items={[
-      ['카페 한 곳 하루 결제', measure(metricValue('demand', detail.current, detail.meta.quarter), '건')],
+      ['카페 한 곳 하루 결제', measure(daily, '건'), daily == null ? undefined : '서울 ' + cityPosition(daily, city)],
       ['결제가 많은 요일과 시간', peak(tx?.weekday, tx?.time)],
       ['하루 유동인구', measure(pop?.total == null ? null : pop.total / days, '명')],
       ['유동인구가 많은 요일과 시간', peak(pop?.weekday, pop?.time)],
     ]} />
     <div className="segmented sub-tabs" role="group" aria-label="손님 분포 지표">
-      <button className={mode === 'transactions' ? 'active' : ''} aria-pressed={mode === 'transactions'} onClick={() => setMode('transactions')}>결제 건수</button>
+      <button className={mode === 'transactions' ? 'active' : ''} aria-pressed={mode === 'transactions'} onClick={() => setMode('transactions')}>거래 건수</button>
       <button className={mode === 'floating_population' ? 'active' : ''} aria-pressed={mode === 'floating_population'} onClick={() => setMode('floating_population')}>유동인구</button>
     </div>
-    {bins ? <div className="demand-grid">
-      {(['weekday', 'time', 'age'] as const).map((axis, index) => {
-        const max = Math.max(...bins[axis].map(bin => bin.value ?? 0), 0);
-        return <div className="cafe-demographic" key={axis}>
-          <h3>{['요일별 일평균', '시간대별 분기 합계', '연령대별 분기 합계'][index]}</h3>
-          {bins[axis].map(bin => <div className="cafe-bar-row" key={bin.label}>
-            <span>{bin.label}</span>
-            <span className="cafe-bar-track" aria-hidden="true"><i className={bin.value === max && max > 0 ? 'peak' : ''}
-              style={{ width: `${max ? (bin.value ?? 0) / max * 100 : 0}%` }} /></span>
-            <strong>{measure(bin.value, mode === 'floating_population' ? '명' : bins.unit)}</strong>
-          </div>)}
-        </div>;
-      })}
-    </div> : <p className="notice">선택한 분기에 해당 분포 자료가 없어요.</p>}
-    <p className="muted small">한 사람이 여러 번 결제할 수 있어요. 유동인구는 서울시 상권 통계 기준이에요.</p>
+    {bins ? <CafeDemandCharts distribution={bins} unit={mode === 'floating_population' ? '명' : bins.unit} />
+      : <p className="notice">선택한 분기에 해당 분포 자료가 없어요.</p>}
+    <p className="report-data-note">한 사람이 여러 번 결제할 수 있어요. 유동인구는 상권을 지나가는 규모를 보여주는 서울시 통계예요.</p>
   </>;
 }
 
-function Sales({ detail, city }: { detail: Detail; city: number[] }) {
+function Sales({ detail, city, market }: { detail: Detail; city: number[]; market: MarketArea | undefined }) {
+  const [all, setAll] = useState(false);
   const current = detail.current;
   const quarter = detail.meta.quarter;
-  const { points, latestObserved, showFullHistory, forecastQuarters } = salesTimeline(detail);
+  const timeline = salesTimeline(detail, all);
+  const { latestObserved, showFullHistory, forecastQuarters, hasAverageForecast } = timeline;
+  const monthly = metricValue('sales', current, quarter);
+  const rank = monthly == null ? undefined : '서울 ' + cityPosition(monthly, city);
   return <>
+    {rank && <p className="report-section-context">{rank} / 매출 높은 순</p>}
     <Stats items={[
-      ['카페 한 곳 월평균 매출', measure(metricValue('sales', current, quarter), '만 원'), `전년 동분기 대비 ${percent(current?.average_sales_yoy_pct)}`],
-      ['상권 전체 분기 매출', money(current?.total_sales_krw), `전년 동분기 대비 ${percent(current?.sales_yoy_pct)}`],
+      ['카페 한 곳 월평균 매출', measure(monthly, '만 원'), `전년 동분기 대비 ${percent(current?.average_sales_yoy_pct)}`],
+      ['상권 카페 전체 분기 매출', measure(current?.total_sales_krw == null ? null : current.total_sales_krw / 100_000_000, '억 원'),
+        `전년 동분기 대비 ${percent(current?.sales_yoy_pct)}`],
+      ['다음 두 분기 매출 예측', percent(hasAverageForecast ? market?.forecast_average_sales_change_pct : null),
+        '카페 한 곳 매출의 전년 동분기 대비 변화'],
       ['건당 평균 결제액', measure(current?.average_payment_krw, '원')],
-      ['서울 내 매출 위치', cityPosition(metricValue('sales', current, quarter), city)],
     ]} />
-    <h3>{forecastQuarters.length ? '월평균 매출 추이와 전망' : '월평균 매출 추이'}</h3>
     {latestObserved ? <>
-      {showFullHistory && <p className="muted small">최근 2년 동안 실제 매출 관측값이 없어 전체 관측 기간을 표시했어요. 마지막 관측은 {quarterLabel(latestObserved.quarter)}예요.</p>}
-      <Timeline points={points} units={{ main: '만 원' }}
-        label={forecastQuarters.length ? '카페 한 곳 월평균 매출과 예측' : '카페 한 곳 월평균 매출'}
-        series={[{ key: 'observed', label: '실제 매출', color: '#3182F6' },
-          ...(forecastQuarters.length ? [{ key: 'forecast', label: '예측 매출', color: '#8B5CF6', dashed: true }] : [])]} />
-      <p className="notice">{forecastQuarters.length
-        ? `${forecastQuarters.map(quarterLabel).join(', ')}의 점선은 모델 예측이에요. 실제 매출은 예측과 다를 수 있어요.`
+      {showFullHistory
+        ? <p className="report-data-note">최근 2년 동안 실제 매출 관측값이 없어 전체 관측 기간을 표시했어요. 마지막 관측은 {quarterLabel(latestObserved.quarter)}예요.</p>
+        : <div className="segmented sub-tabs report-period" role="group" aria-label="매출 추세 표시 기간">
+          <button className={!all ? 'active' : ''} aria-pressed={!all} onClick={() => setAll(false)}>최근 3년</button>
+          <button className={all ? 'active' : ''} aria-pressed={all} onClick={() => setAll(true)}>전체 기간</button>
+        </div>}
+      <CafeSalesChart timeline={timeline} quarter={quarter} />
+      <p className="report-data-note">{forecastQuarters.length
+        ? `${forecastQuarters.map(quarterLabel).join(', ')} 매출은 모델 예측이에요. 새 관측값이 공개되면 갱신될 수 있으며 실제 매출과 다를 수 있어요.`
         : '이 상권과 기준 분기에 제공되는 매출 예측이 없어요.'}</p>
     </> : <p className="notice">전체 기간에 공개된 실제 매출 관측값이 없어 매출 추이와 예측을 표시할 수 없어요.</p>}
   </>;
 }
 
-function Competition({ detail, market }: { detail: Detail; market: MarketArea | undefined }) {
+function Competition({ detail, market, city }: { detail: Detail; market: MarketArea | undefined; city: number[] }) {
   const current = detail.current;
   const franchise = current?.store_count && market?.franchise_store_count != null
     ? market.franchise_store_count / current.store_count * 100 : null;
@@ -98,15 +95,15 @@ function Competition({ detail, market }: { detail: Detail; market: MarketArea | 
 
   return <>
     <Stats items={[
-      ['상권 안 카페 수', measure(current?.store_count, '곳')],
+      ['상권 안 카페 수', measure(current?.store_count, '곳'), current ? '서울 ' + cityPosition(current.store_count, city, true) : undefined],
       ['전년 동분기 대비 카페 수', percent(current?.stores_yoy_pct)],
       ['이번 분기 개업 / 폐업', pair],
       ['프랜차이즈', measure(market?.franchise_store_count, '곳'), franchise == null ? undefined : `전체 카페의 ${measure(franchise, '%')}`],
     ]} />
     <h3>카페 수와 상권 전체 매출 추이</h3>
-    {detail.observations.length ? <div className="cafe-competition-chart"><CompetitionChart detail={detail} /></div>
+    {detail.observations.length ? <div className="cafe-competition-chart"><CompetitionChart detail={detail} showSalesForecast /></div>
       : <p className="notice">표시할 분기 자료가 없어요.</p>}
-    <p className="muted small">점포 수와 개업 및 폐업 건수는 서울시 상권 통계 기준이에요.</p>
+    <p className="report-data-note">카페 수는 분기별 관측값이에요. 개업과 폐업 건수는 참고용으로 제공해요.</p>
   </>;
 }
 
@@ -158,19 +155,29 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
   const sections: ReportSection[] = ['overview', ...order, 'rent', 'checklist'];
   const historical = detail?.observations.find(item => item.quarter === offsetQuarter(quarter, -4));
   const txPerStore = historical?.store_count && historical.transaction_count != null ? historical.transaction_count / historical.store_count : null;
+  const changes = [
+    ['카페 한 곳당 매출', current?.average_sales_yoy_pct],
+    ['카페 한 곳당 결제 건수', percentChange(current?.transactions_per_store ?? null, txPerStore)],
+    ['카페 수', current?.stores_yoy_pct],
+  ] as const;
+  const changesWithData = changes.filter(([, value]) => value != null);
+  const observations = changesWithData.map(([label, value]) => `${label} ${percent(value)}`);
   const contents: Record<ReportSection, ReactNode> | null = detail ? {
     overview: <>
-      <h3>{current?.competition_type ?? '자료 부족'}</h3>
-      <p className="muted small">상권 전체 분기 매출과 카페 수의 전년 동분기 증감으로 분류했어요.</p>
-      <Stats items={[
-        ['카페 한 곳당 매출 변화율', percent(current?.average_sales_yoy_pct), '전년 동분기 대비'],
-        ['카페 한 곳당 결제 건수 변화율', percent(percentChange(current?.transactions_per_store ?? null, txPerStore)), '전년 동분기 대비'],
-        ['카페 수 변화율', percent(current?.stores_yoy_pct), '전년 동분기 대비'],
-      ]} />
+      <div className="report-overview-status">
+        <span>상권 종합 상태</span><strong>{current?.competition_type ?? '자료 부족'}</strong>
+      </div>
+      <Stats items={changes.map(([label, value]) => [label + ' 변화율', percent(value), '전년 동분기 대비'])} />
+      <div className="report-overview-summary">
+        <h3>지표 요약</h3>
+        <p>{observations.length ? `전년 같은 분기 대비 ${observations.join(', ')}로 집계됐어요.`
+          : '전년과 비교할 수 있는 지표가 아직 없어요.'}</p>
+        <small>상권 종합 상태는 전체 분기 매출과 카페 수의 전년 동분기 대비 증감으로 분류해요.</small>
+      </div>
     </>,
-    sales: <Sales detail={detail} city={city.sales} />,
-    demand: <Demand detail={detail} />,
-    competition: <Competition detail={detail} market={market} />,
+    sales: <Sales detail={detail} city={city.sales} market={market} />,
+    demand: <Demand detail={detail} city={city.demand} />,
+    competition: <Competition detail={detail} market={market} city={city.competition} />,
     rent: <CafeLocations detail={detail} />,
     checklist: <Checklist detail={detail} order={concerns.length ? concerns : order} />,
   } : null;
@@ -179,14 +186,14 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
     <header className="report-head">
       <button className="link" onClick={onBack}>← {areas.length >= 2 ? '후보 비교로' : '후보 선택으로'}</button>
       <div className="report-title"><div><h1>{area.name}</h1>
-        <p className="muted">{area.district} / {area.administrative_dong} / {area.category} / {quarterLabel(quarter)} 기준</p></div>
+        <p className="muted">{area.district} / {area.administrative_dong} / {area.category} / 카페 {measure(current?.store_count, '곳')} / {quarterLabel(quarter)} 기준</p></div>
         {areas.length > 1 && <label className="report-switch">다른 후보
           <select value={area.code} onChange={event => onSwitch(event.target.value)}>{areas.map(item =>
             <option key={item.code} value={item.code}>{item.name}</option>)}</select>
         </label>}
       </div>
       {concerns.length > 0 && <ul className="verdict-row">{concerns.map((metric, index) => <li key={metric}>
-        <b>{index + 1}순위 {METRICS[metric].label}</b><strong>{measure(metricValue(metric, current, quarter), METRICS[metric].unit)}</strong>
+        <b>{index + 1}순위 {METRICS[metric].label}</b><strong>{metricValue(metric, current, quarter) != null && (metric === 'sales' ? '월 ' : metric === 'demand' ? '하루 ' : '')}{measure(metricValue(metric, current, quarter), METRICS[metric].unit)}</strong>
       </li>)}</ul>}
     </header>
     {!load && <p className="panel" role="status">상권 상세 자료를 불러오고 있어요.</p>}

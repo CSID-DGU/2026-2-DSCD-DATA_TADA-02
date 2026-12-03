@@ -1,5 +1,6 @@
-import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, DefaultTooltipContent, DefaultZIndexes, Line, ResponsiveContainer, Tooltip, usePlotArea, useXAxisScale, useYAxisScale, XAxis, YAxis, ZIndexLayer } from 'recharts';
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, DefaultTooltipContent, DefaultZIndexes, Line, ReferenceArea, ResponsiveContainer, Tooltip, usePlotArea, useXAxisScale, useYAxisScale, XAxis, YAxis, ZIndexLayer } from 'recharts';
 import AnalysisIcon from './AnalysisIcon';
+import { salesTimeline } from './cafeMetrics';
 import type { Detail, Distribution } from './types';
 
 const totalColor = 'var(--sales-total)';
@@ -139,20 +140,34 @@ function SalesChartAnnotations({ points, observedCount, recent }: {
 
 function formatNumber(value: unknown) { return value == null ? '자료 없음' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
 
-export function CompetitionChart({ detail }: { detail: Detail }) {
-  const data = detail.observations.slice(-12).map(row => ({
+export function CompetitionChart({ detail, showSalesForecast = false }: { detail: Detail; showSalesForecast?: boolean }) {
+  const timeline = showSalesForecast ? salesTimeline(detail) : undefined;
+  const future = timeline?.hasTotalForecast ? timeline.points.filter(point => point.quarter > detail.meta.quarter) : [];
+  const forecastStart = future.find(point => point.forecastTotal != null)?.quarter;
+  const currentEstimate = timeline?.points.find(point => point.quarter === detail.meta.quarter)?.forecastTotal ?? null;
+  const actual = detail.observations.slice(-12).map(row => ({
     quarter: row.quarter, stores: row.store_count, sales: row.total_sales_krw == null ? null : row.total_sales_krw / 1e8,
+    projectedSales: forecastStart && row.quarter === detail.meta.quarter ? currentEstimate : null,
   }));
+  const data = [...actual, ...future.map(point => ({
+    quarter: point.quarter, stores: null, sales: null, projectedSales: point.forecastTotal,
+  }))];
   return <div className="chart-container" role="img" aria-label="분기별 카페 수와 상권 카페 매출">
-    <div className="sales-axis-labels competition-axis"><span>카페 수 (곳)</span><span>상권 카페 매출 (억 원)</span></div>
-    <ResponsiveContainer width="100%" height={260}>
+    <div className="sales-axis-labels competition-axis"><span>카페 수 (곳)</span><span>상권 카페 매출 (억 원){forecastStart && ' / 점선은 예측'}</span></div>
+    <ResponsiveContainer width="100%" height={260} minWidth={0}>
       <ComposedChart data={data} margin={{ top: 12, right: 10, bottom: 6, left: 0 }} accessibilityLayer>
+        {forecastStart && <ReferenceArea x1={currentEstimate == null ? forecastStart : detail.meta.quarter} x2={future.at(-1)?.quarter}
+          yAxisId="sales" fill="#dcecff" fillOpacity={.8} stroke="none" />}
         <XAxis dataKey="quarter" tickFormatter={shortQuarter} tick={TICK} axisLine={false} tickLine={false} minTickGap={12} />
         <YAxis yAxisId="stores" tick={TICK} axisLine={false} tickLine={false} width={40} allowDecimals={false} />
         <YAxis yAxisId="sales" orientation="right" tick={{ ...TICK, fill: BLUE }} axisLine={false} tickLine={false} width={46} />
-        <Tooltip labelFormatter={label => typeof label === 'string' ? shortQuarter(label) : label} formatter={value => formatNumber(value)} />
+        <Tooltip labelFormatter={label => typeof label === 'string' ? shortQuarter(label) : label} formatter={value => formatNumber(value)}
+          content={props => <DefaultTooltipContent {...props} payload={props.label === detail.meta.quarter
+            ? props.payload.filter(item => item.dataKey !== 'projectedSales') : props.payload} />} />
         <Bar yAxisId="stores" dataKey="stores" name="카페 수 (곳)" fill={GREY_BAR} radius={[6, 6, 0, 0]} isAnimationActive={false} />
         <Line yAxisId="sales" dataKey="sales" name="상권 카페 매출 (억 원)" stroke={BLUE} strokeWidth={2.5} dot={{ r: 3, fill: BLUE }} isAnimationActive={false} />
+        {forecastStart && <Line yAxisId="sales" dataKey="projectedSales" name="상권 카페 매출 예측 (억 원)" stroke={BLUE}
+          strokeDasharray="5 4" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />}
       </ComposedChart>
     </ResponsiveContainer>
   </div>;

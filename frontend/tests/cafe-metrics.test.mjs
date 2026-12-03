@@ -57,4 +57,13 @@ test('sales timeline hides forecasts without actuals and expands history when th
     points: [observed('2026Q3', null), observed('2026Q4', 12_000_000)],
   });
   assert.deepEqual(currentActuals.points.map(point => point.forecast), [300, null, 400]);
+
+  const totalOnly = salesTimeline({
+    meta: { quarter },
+    observations: [{ ...observed(quarter, null), total_sales_krw: 500_000_000 }],
+    forecast: { points: [{ ...observed('2026Q3', 9_000_000), total_sales_krw: 600_000_000 }] },
+  });
+  assert.equal(totalOnly.hasAverageForecast, false);
+  assert.equal(totalOnly.hasTotalForecast, true);
+  assert.deepEqual(totalOnly.points.map(point => point.forecastTotal), [5, 6]);
 });

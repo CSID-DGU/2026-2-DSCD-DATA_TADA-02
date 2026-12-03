@@ -38,32 +38,43 @@ export function metricValue(metric: Concern, row: Metrics | Observation | null |
     : null;
 }
 
-export function salesTimeline({ meta, observations, forecast }: Pick<Detail, 'meta' | 'observations' | 'forecast'>) {
+export function salesTimeline({ meta, observations, forecast }: Pick<Detail, 'meta' | 'observations' | 'forecast'>, forceFullHistory = false) {
   const { quarter } = meta;
   const history = observations.filter(item => item.quarter <= quarter)
-    .map(item => ({ quarter: item.quarter, observed: metricValue('sales', item, item.quarter) }))
+    .map(item => ({
+      quarter: item.quarter,
+      observed: metricValue('sales', item, item.quarter),
+      observedTotal: item.total_sales_krw == null ? null : item.total_sales_krw / 100_000_000,
+    }))
     .sort((first, second) => first.quarter.localeCompare(second.quarter));
-  const latestObserved = history.filter(point => point.observed != null).at(-1);
-  const recentStart = offsetQuarter(quarter, -7);
-  const showFullHistory = latestObserved != null && latestObserved.quarter < recentStart;
-  const displayed = showFullHistory ? history : history.filter(point => point.quarter >= offsetQuarter(quarter, -11));
+  const latestObserved = history.filter(point => point.observed != null || point.observedTotal != null).at(-1);
+  const showFullHistory = latestObserved != null && latestObserved.quarter < offsetQuarter(quarter, -7);
+  const displayed = forceFullHistory || showFullHistory
+    ? history : history.filter(point => point.quarter >= offsetQuarter(quarter, -11));
 
-  const nextQuarters = new Set([offsetQuarter(quarter, 1), offsetQuarter(quarter, 2)]);
-  const predictions = latestObserved ? (forecast?.points ?? [])
-    .filter(point => nextQuarters.has(point.quarter) && point.average_sales_krw != null)
-    .sort((first, second) => first.quarter.localeCompare(second.quarter)) : [];
-  const forecastByQuarter = new Map(predictions.map(point => [point.quarter, point.average_sales_krw! / 30_000]));
+  const hasAverage = history.some(point => point.observed != null);
+  const hasTotal = history.some(point => point.observedTotal != null);
+  const nextQuarters = [offsetQuarter(quarter, 1), offsetQuarter(quarter, 2)];
+  const future = nextQuarters.map(forecastQuarter => {
+    const point = forecast?.points.find(item => item.quarter === forecastQuarter);
+    return {
+      quarter: forecastQuarter, observed: null, observedTotal: null,
+      forecast: hasAverage && point?.average_sales_krw != null ? point.average_sales_krw / 30_000 : null,
+      forecastTotal: hasTotal && point?.total_sales_krw != null ? point.total_sales_krw / 100_000_000 : null,
+    };
+  });
+  const hasAverageForecast = future.some(point => point.forecast != null);
+  const hasTotalForecast = future.some(point => point.forecastTotal != null);
+  const forecastQuarters = future.filter(point => point.forecast != null || point.forecastTotal != null)
+    .map(point => point.quarter);
   const points = displayed.map(point => ({
     ...point,
-    forecast: predictions.length && point.quarter === quarter ? point.observed : null,
+    forecast: hasAverageForecast && point.quarter === quarter ? point.observed : null,
+    forecastTotal: hasTotalForecast && point.quarter === quarter ? point.observedTotal : null,
   }));
-  for (const forecastQuarter of nextQuarters) {
-    if (predictions.length && forecastQuarter <= predictions[predictions.length - 1].quarter) {
-      points.push({ quarter: forecastQuarter, observed: null, forecast: forecastByQuarter.get(forecastQuarter) ?? null });
-    }
-  }
+  points.push(...future.filter(point => point.quarter <= (forecastQuarters.at(-1) ?? '')));
 
-  return { points, latestObserved, showFullHistory, forecastQuarters: predictions.map(point => point.quarter) };
+  return { points, latestObserved, showFullHistory, forecastQuarters, hasAverageForecast, hasTotalForecast };
 }
 
 export function cityPosition(value: number | null, values: number[], lowerIsBetter = false) {
