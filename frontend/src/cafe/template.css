@@ -2056,18 +2056,56 @@ th.active-col .sort-btn b {
 }
 
 .cafe-histogram {
+  min-width: 0;
   margin-top: 12px;
-  overflow-x: auto;
 }
 
 .cafe-histogram svg {
   width: 100%;
-  min-width: 310px;
   display: block;
   fill: var(--grey-700);
   font-size: 12px;
 }
 
+
+.cafe-distribution-labels {
+  display: flex;
+  height: 54px;
+  align-items: start;
+  gap: 10px 24px;
+  overflow-x: auto;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 7px;
+  scrollbar-width: thin;
+}
+
+.cafe-distribution-label {
+  flex: none;
+  display: grid;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.cafe-distribution-label strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--grey-900);
+  font-size: 13px;
+}
+
+.cafe-distribution-label strong span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.cafe-distribution-label small {
+  padding-left: 15px;
+  color: var(--grey-700);
+  font-size: 12px;
+}
 
 .pick-map .map-hint {
   padding-inline: 14px;
