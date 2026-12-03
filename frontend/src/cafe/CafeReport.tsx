@@ -55,12 +55,12 @@ function Demand({ detail }: { detail: Detail }) {
             <span>{bin.label}</span>
             <span className="cafe-bar-track" aria-hidden="true"><i className={bin.value === max && max > 0 ? 'peak' : ''}
               style={{ width: `${max ? (bin.value ?? 0) / max * 100 : 0}%` }} /></span>
-            <strong>{measure(bin.value, bins.unit)}</strong>
+            <strong>{measure(bin.value, mode === 'floating_population' ? '명' : bins.unit)}</strong>
           </div>)}
         </div>;
       })}
     </div> : <p className="notice">선택한 분기에 해당 분포 자료가 없어요.</p>}
-    <p className="muted small">한 사람이 여러 번 결제할 수 있어요. 유동인구는 상권을 지나간 인원의 추정치예요.</p>
+    <p className="muted small">한 사람이 여러 번 결제할 수 있어요. 유동인구는 서울시 상권 통계 기준이에요.</p>
   </>;
 }
 
