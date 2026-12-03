@@ -11,6 +11,22 @@ const PADDING = 20;
 
 type District = typeof districts[number];
 
+// Position names in the wider parts of districts with irregular boundaries.
+const DISTRICT_LABEL_ANCHORS: Partial<Record<string, [number, number]>> = {
+  강북구: [127.00730, 37.63857],
+  구로구: [126.85447, 37.49396],
+  금천구: [126.90801, 37.45099],
+  도봉구: [127.03493, 37.66926],
+  동대문구: [127.05392, 37.57581],
+  마포구: [126.90801, 37.55671],
+  서대문구: [126.93477, 37.57377],
+  서초구: [127.02802, 37.46736],
+  성동구: [127.03924, 37.54785],
+  양천구: [126.85620, 37.51852],
+  영등포구: [126.91232, 37.51920],
+  종로구: [126.98140, 37.58263],
+};
+
 function project(district?: District) {
   const rings = district ? district.rings : districts.flatMap(item => item.rings);
   const points = rings.flat();
@@ -25,15 +41,24 @@ function project(district?: District) {
   ];
 }
 
-function DistrictMap({ district, areas, market, picks, active, onActive, onDistrict, onToggle }: {
-  district: string; areas: Area[]; market: Map<string, MarketArea>; picks: string[]; active: string | null;
+function DistrictMap({ district, hoveredDistrict, areas, market, picks, active, onActive, onDistrict, onToggle }: {
+  district: string; hoveredDistrict: string | null; areas: Area[]; market: Map<string, MarketArea>; picks: string[]; active: string | null;
   onActive: (code: string | null) => void; onDistrict: (name: string) => void; onToggle: (code: string) => void;
 }) {
-  const locate = useMemo(() => project(districts.find(item => item.name === district)), [district]);
+  const mapDistrict = hoveredDistrict && hoveredDistrict !== district ? '' : district;
+  const locate = useMemo(() => project(districts.find(item => item.name === mapDistrict)), [mapDistrict]);
+  const shapes = useMemo(() => districts.map(({ name, rings }) => {
+    const [ring] = rings;
+    const center = DISTRICT_LABEL_ANCHORS[name] ??
+      ring.reduce<[number, number]>(([lon, lat], [x, y]) => [lon + x / ring.length, lat + y / ring.length], [0, 0]);
+    const [x, y] = locate(...center);
+    const path = rings.map(points => `M${points.map(([lon, lat]) => locate(lon, lat).join(',')).join('L')}Z`).join(' ');
+    return { name, path, x, y };
+  }), [locate]);
   const [dong, setDong] = useState('');
-  const current = district ? areas.filter(area => !dong || area.administrative_dong === dong) : [];
+  const current = mapDistrict ? areas.filter(area => !dong || area.administrative_dong === dong) : [];
   const groups = new Map<string, Area[]>();
-  if (district && !dong) {
+  if (mapDistrict && !dong) {
     for (const area of areas) {
       const key = area.administrative_dong;
       const group = groups.get(key) ?? [];
@@ -50,18 +75,17 @@ function DistrictMap({ district, areas, market, picks, active, onActive, onDistr
       {district ? <button className="link" onClick={() => dong ? setDong('') : chooseDistrict('')}>← {dong ? `${district} 전체 보기` : '서울 전체 보기'}</button>
         : <span className="muted small">지도를 누르거나 목록에서 구를 골라 주세요.</span>}
     </div>
-    <svg className="seoul-svg" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-label={district ? `${district} 상권 지도` : '서울 자치구 지도'}>
-      {districts.map(item => {
-        const [ring] = item.rings;
-        const center = ring.reduce(([lon, lat], [x, y]) => [lon + x / ring.length, lat + y / ring.length], [0, 0]);
-        const [x, y] = locate(center[0], center[1]);
-        const path = item.rings.map(points => `M${points.map(([lon, lat]) => locate(lon, lat).join(',')).join('L')}Z`).join(' ');
-        return <g key={item.name}>
-          <path className={`gu ${district === item.name ? 'on' : district ? 'off' : ''}`} d={path} fillRule="evenodd"
-            vectorEffect="non-scaling-stroke" onClick={() => chooseDistrict(item.name)}><title>{item.name}</title></path>
-          {(!district || district !== item.name) && <text className="gu-label" x={x} y={y} textAnchor="middle">{item.name}</text>}
-        </g>;
-      })}
+    <svg className="seoul-svg" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-label={mapDistrict ? `${mapDistrict} 상권 지도` : '서울 자치구 지도'}>
+      {shapes.map(({ name, path }) => (
+        <path key={name} className={`gu ${mapDistrict === name ? 'on' : mapDistrict ? 'off' : ''} ${hoveredDistrict === name ? 'preview' : ''}`}
+          d={path} fillRule="evenodd" vectorEffect="non-scaling-stroke" onClick={() => chooseDistrict(name)}><title>{name}</title></path>
+      ))}
+      <g>
+        {shapes.filter(({ name }) => name !== mapDistrict).map(({ name, x, y }) => (
+          <text key={name} className={hoveredDistrict === name ? 'gu-label preview' : 'gu-label'} x={x} y={y}
+            textAnchor="middle" dominantBaseline="central" onClick={() => chooseDistrict(name)}>{name}</text>
+        ))}
+      </g>
       {current.map(area => {
         const [x, y] = locate(area.longitude, area.latitude);
         const chosen = picks.includes(area.code);
@@ -98,6 +122,7 @@ export default function CandidatePicker({ areas, market, picks, onToggle, onBack
 }) {
   const [district, setDistrict] = useState(() => areas.get(picks.at(-1) ?? '')?.district ?? '');
   const [query, setQuery] = useState('');
+  const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const all = useMemo(() => [...areas.values()], [areas]);
   const districtAreas = useMemo(() => all.filter(area => area.district === district), [all, district]);
@@ -115,7 +140,9 @@ export default function CandidatePicker({ areas, market, picks, onToggle, onBack
         <div className="panel district-picker">
           <h3>구를 골라 상권 목록 보기</h3>
           <div className="chip-row district-chips">{districtNames.map(name => <button className="chip" key={name}
-            aria-pressed={name === district} onClick={() => { setDistrict(name === district ? '' : name); setQuery(''); }}>{name}</button>)}</div>
+            aria-pressed={name === district}
+            onPointerEnter={event => { if (event.pointerType !== 'touch') setHoveredDistrict(name); }}
+            onPointerLeave={() => setHoveredDistrict(null)} onClick={() => { setDistrict(name === district ? '' : name); setQuery(''); }}>{name}</button>)}</div>
           <div className="district-list">
             <div className="district-list-head">
               <strong>{search ? '검색 결과' : district || '상권 검색'}{(search || district) && ` ${results.length}곳`}</strong>
@@ -137,7 +164,7 @@ export default function CandidatePicker({ areas, market, picks, onToggle, onBack
         </div>
       </div>
       <div className="pick-main">
-        <DistrictMap key={district} district={district} areas={districtAreas} market={market} picks={picks}
+        <DistrictMap key={district} district={district} hoveredDistrict={hoveredDistrict} areas={districtAreas} market={market} picks={picks}
           active={active} onActive={setActive} onDistrict={name => { setDistrict(name); setQuery(''); }} onToggle={onToggle} />
         <div className={`panel picked-panel ${picks.length ? 'has-picks' : ''}`}>
           <h2>고른 후보 <span className={`pick-count ${picks.length >= MIN ? 'ok' : ''}`}>{picks.length}곳</span></h2>

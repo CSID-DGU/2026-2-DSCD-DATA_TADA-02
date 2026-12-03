@@ -1880,10 +1880,10 @@ th.active-col .sort-btn b {
   stroke-width: 1.6;
 }
 
-.pick-map .gu-label {
-  fill: #6b7684;
-  font-weight: 600;
-  letter-spacing: -.01em;
+.pick-map .gu.preview {
+  fill: #bed9ff;
+  stroke: var(--blue-500);
+  stroke-width: 2;
 }
 
 .pick-map .spot {
@@ -1924,11 +1924,19 @@ th.active-col .sort-btn b {
 }
 
 .pick-map .gu-label {
+  fill: #4e5968;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -.01em;
   paint-order: stroke;
   stroke: #ffffffe6;
   stroke-width: 3px;
   stroke-linejoin: round;
-  fill: #4e5968;
+  cursor: pointer;
+}
+
+.pick-map .gu-label.preview {
+  fill: var(--blue-600);
 }
 
 .dong-bubble {
