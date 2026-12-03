@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
+import { CompetitionChart } from '../Charts';
 import {
   CONCERNS, METRICS, cityPosition, daysInQuarter, measure, metricValue, money, offsetQuarter, percent, percentChange, quarterLabel, salesTimeline,
   type Concern,
@@ -22,7 +23,6 @@ function Stats({ items }: { items: [label: string, value: ReactNode, caption?: s
     <div key={label}><span>{label}</span><strong>{value}</strong>{caption && <small>{caption}</small>}</div>)}</div>;
 }
 
-const totalTenThousand = (value: number | null | undefined) => value == null ? null : value / 10_000;
 const strongest = (bins: Bin[] | undefined) => bins?.filter(bin => bin.value != null)
   .sort((a, b) => b.value! - a.value!)[0]?.label;
 
@@ -93,9 +93,6 @@ function Competition({ detail, market }: { detail: Detail; market: MarketArea | 
   const current = detail.current;
   const franchise = current?.store_count && market?.franchise_store_count != null
     ? market.franchise_store_count / current.store_count * 100 : null;
-  const points = detail.observations.slice(-12).map(item => ({
-    quarter: item.quarter, stores: item.store_count, sales: totalTenThousand(item.total_sales_krw),
-  }));
   const pair = market?.opened_store_count != null || market?.closed_store_count != null
     ? `${measure(market.opened_store_count, '곳')} / ${measure(market.closed_store_count, '곳')}` : '자료 없음';
 
@@ -107,15 +104,8 @@ function Competition({ detail, market }: { detail: Detail; market: MarketArea | 
       ['프랜차이즈', measure(market?.franchise_store_count, '곳'), franchise == null ? undefined : `전체 카페의 ${measure(franchise, '%')}`],
     ]} />
     <h3>카페 수와 상권 전체 매출 추이</h3>
-    <div className="cafe-competition-trends">
-      {[
-        { key: 'stores', label: '카페 수', unit: '곳', color: '#3182F6' },
-        { key: 'sales', label: '상권 전체 분기 매출', unit: '만 원', color: '#8754D3' },
-      ].map(({ key, label, unit, color }) => <div className="cafe-competition-trend" key={key}>
-        <h4>{label} <span>({unit})</span></h4>
-        <Timeline label={label + ' 추이'} units={{ main: unit }} points={points} series={[{ key, label, color }]} compact />
-      </div>)}
-    </div>
+    {detail.observations.length ? <div className="cafe-competition-chart"><CompetitionChart detail={detail} /></div>
+      : <p className="notice">표시할 분기 자료가 없어요.</p>}
     <p className="muted small">점포 수와 개업 및 폐업 건수는 서울시 상권 통계 기준이에요.</p>
   </>;
 }

@@ -1943,31 +1943,26 @@ th.active-col .sort-btn b {
   margin: 4px 0 0;
 }
 
-.cafe-competition-trends {
-  display: grid;
-  gap: 10px;
-}
-
-.cafe-competition-trend {
+.cafe-competition-chart {
   min-width: 0;
-  padding: 12px 12px 2px;
+  padding: 14px 12px 4px;
   border: 1px solid var(--grey-200);
   border-radius: 14px;
   background: #fff;
 }
 
-.cafe-competition-trend h4 {
-  margin: 0;
-  font-size: 14px;
-}
-
-.cafe-competition-trend h4 span {
+.cafe-competition-chart .competition-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--grey-600);
-  font-weight: 400;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.cafe-competition-trend .recent-trend {
-  margin-top: 0;
+.cafe-competition-chart .competition-axis span:last-child {
+  color: var(--blue-600);
+  text-align: right;
 }
 
 .recent-trend {
