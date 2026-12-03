@@ -4,6 +4,7 @@ import { api } from './api';
 import CandidatePicker from './cafe/CandidatePicker';
 import CafeComparison, { type ReportSection } from './cafe/CafeComparison';
 import CafeReport from './cafe/CafeReport';
+import SelectionProgress from './cafe/SelectionProgress';
 import { CONCERNS, METRICS, measure, metricValue, quarterLabel, type Concern } from './cafeMetrics';
 import { MAX_CANDIDATES, toggleCandidate } from './selection.mjs';
 import type { Area, Config, MarketArea, MarketOverview } from './types';
@@ -62,6 +63,7 @@ function Concerns({ values, onChange, onBack, onNext }: {
   values: Concern[]; onChange: (values: Concern[]) => void; onBack: () => void; onNext: () => void;
 }) {
   return <div className="flow diagnose">
+    <SelectionProgress step={1} />
     <h1>카페를 열 곳을 고를 때 무엇이 가장 중요하세요?</h1>
     <p className="muted">가장 중요한 고민부터 눌러 주세요. 한 가지만 골라도 돼요.</p>
     <div className="concern-grid">{CONCERNS.map(metric => {
@@ -69,7 +71,7 @@ function Concerns({ values, onChange, onBack, onNext }: {
       return <button key={metric} className="concern-card" aria-pressed={index >= 0}
         onClick={() => onChange(index >= 0 ? values.filter(value => value !== metric) : [...values, metric])}>
         <span className="concern-order" aria-hidden="true">{index >= 0 ? index + 1 : ''}</span>
-        <span><strong>{METRICS[metric].title}</strong><small>{METRICS[metric].description}</small></span>
+        <strong>{METRICS[metric].title}</strong><span>{METRICS[metric].description}</span>
       </button>;
     })}</div>
     {values.length > 0 && <p className="order-note">비교 순서 / {values.map(metric => METRICS[metric].label).join(' → ')}

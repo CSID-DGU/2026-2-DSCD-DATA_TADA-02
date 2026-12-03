@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Area, MarketArea } from '../types';
 import { measure, MISSING } from '../cafeMetrics';
 import districts from './seoul-districts.json';
+import SelectionProgress from './SelectionProgress';
 
 const MIN = 2;
 const WIDTH = 640;
@@ -106,12 +107,11 @@ export default function CandidatePicker({ areas, market, picks, onToggle, onBack
     .sort((a, b) => (market.get(b.code)?.store_count ?? -1) - (market.get(a.code)?.store_count ?? -1) || a.name.localeCompare(b.name, 'ko'));
 
   return <div className="flow wide-flow">
+    <SelectionProgress step={2} />
     <h1>고민 중인 후보 상권을 골라 주세요</h1>
     <p className="muted pick-intro">2~5곳을 고를 수 있어요. 지도에서 구를 고르거나 상권 이름으로 찾아보세요.</p>
     <div className="pick-layout">
       <div className="pick-side">
-        <DistrictMap key={district} district={district} areas={districtAreas} market={market} picks={picks}
-          active={active} onActive={setActive} onDistrict={name => { setDistrict(name); setQuery(''); }} onToggle={onToggle} />
         <div className="panel district-picker">
           <h3>구를 골라 상권 목록 보기</h3>
           <div className="chip-row district-chips">{districtNames.map(name => <button className="chip" key={name}
@@ -136,14 +136,18 @@ export default function CandidatePicker({ areas, market, picks, onToggle, onBack
           </div>
         </div>
       </div>
-      <div className={`panel pick-main ${picks.length ? 'has-picks' : ''}`}>
-        <h2>고른 후보 <span className={`pick-count ${picks.length >= MIN ? 'ok' : ''}`}>{picks.length}곳</span></h2>
-        <ul className="picked-list">{picks.map((code, index) => {
-          const area = areas.get(code)!;
-          const row = market.get(code);
-          return <li key={code}><b aria-hidden="true">{index + 1}</b><span><strong>{area.name}</strong><small>{area.district} / {row ? `카페 ${measure(row.store_count, '곳')}` : MISSING}</small></span>
-            <button className="link" aria-label={`${area.name} 빼기`} onClick={() => onToggle(code)}>빼기</button></li>;
-        })}{picks.length < MIN && <li className="empty"><b>{picks.length ? '후보를 하나 더 골라 주세요' : '최소 두 곳을 골라 주세요'}</b></li>}</ul>
+      <div className="pick-main">
+        <DistrictMap key={district} district={district} areas={districtAreas} market={market} picks={picks}
+          active={active} onActive={setActive} onDistrict={name => { setDistrict(name); setQuery(''); }} onToggle={onToggle} />
+        <div className={`panel picked-panel ${picks.length ? 'has-picks' : ''}`}>
+          <h2>고른 후보 <span className={`pick-count ${picks.length >= MIN ? 'ok' : ''}`}>{picks.length}곳</span></h2>
+          <ul className="picked-list">{picks.map((code, index) => {
+            const area = areas.get(code)!;
+            const row = market.get(code);
+            return <li key={code}><b aria-hidden="true">{index + 1}</b><span><strong>{area.name}</strong><small>{area.district} / {row ? `카페 ${measure(row.store_count, '곳')}` : MISSING}</small></span>
+              <button className="link" aria-label={`${area.name} 빼기`} onClick={() => onToggle(code)}>빼기</button></li>;
+          })}{picks.length < MIN && <li className="empty"><b>{picks.length ? '후보를 하나 더 골라 주세요' : '최소 두 곳을 골라 주세요'}</b></li>}</ul>
+        </div>
       </div>
     </div>
     <div className="diagnose-nav"><button onClick={onBack}>이전</button><button className="primary" disabled={picks.length < MIN} onClick={onNext}>비교 결과 보기</button></div>

@@ -2098,6 +2098,42 @@ th.active-col .sort-btn b {
 }
 
 /* Live comparison and map details. */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 32px;
+}
+
+.progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--grey-200);
+}
+
+.progress span.done {
+  background: var(--blue-500);
+}
+
+.progress small {
+  margin-left: 10px;
+  color: var(--grey-500);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pick-main .pick-map {
+  padding: 0;
+  overflow: hidden;
+  margin: 0;
+}
+
+.pick-main .picked-panel {
+  margin: 0;
+}
+
 .cafe-summary {
   border: 1px solid #c8dfff;
   background: var(--blue-50);
