@@ -2,9 +2,9 @@ import { PYEONG_M2 } from './concerns.mjs';
 import type { Metrics, Observation, Rental } from './types';
 
 export const METRICS = {
-  sales: { label: '매출', title: '매출이 충분히 나올까?', description: '카페 한 곳이 한 달에 버는 평균 매출을 봐요.', unit: '만 원', basis: '카페 한 곳 월평균 매출' },
-  demand: { label: '손님', title: '손님이 꾸준히 있을까?', description: '카페 한 곳에서 하루에 일어나는 결제 수를 봐요.', unit: '건', basis: '카페 한 곳 하루 평균 결제 건수' },
-  competition: { label: '카페 수', title: '이 상권에 카페가 많을까?', description: '상권에 이미 카페가 몇 곳 있는지 살펴봐요.', unit: '곳', basis: '상권 안 카페 수' },
+  sales: { label: '매출', title: '매출이 충분히 나올까?', description: '카페 한 곳이 한 달에 버는 평균 매출을 봐요.', unit: '만 원', basis: '카페 한 곳 월평균 매출', lowerIsBetter: false },
+  demand: { label: '손님', title: '손님이 꾸준히 있을까?', description: '카페 한 곳에서 하루에 일어나는 결제 수를 봐요.', unit: '건', basis: '카페 한 곳 하루 평균 결제 건수', lowerIsBetter: false },
+  competition: { label: '카페 수', title: '이 상권에 카페가 많을까?', description: '상권에 이미 카페가 몇 곳 있는지 살펴봐요.', unit: '곳', basis: '상권 안 카페 수', lowerIsBetter: true },
 } as const;
 
 export type Concern = keyof typeof METRICS;
@@ -38,10 +38,11 @@ export function metricValue(metric: Concern, row: Metrics | Observation | null |
     : null;
 }
 
-export function cityPosition(value: number | null, values: number[]) {
+export function cityPosition(value: number | null, values: number[], lowerIsBetter = false) {
   if (value == null || !values.length) return MISSING;
-  const larger = values.filter(candidate => candidate > value).length;
-  return `상위 ${Math.max(1, Math.ceil((larger + 1) / values.length * 100))}%`;
+  const ahead = values.filter(candidate => lowerIsBetter ? candidate < value : candidate > value).length;
+  const percentile = Math.max(1, Math.ceil((ahead + 1) / values.length * 100));
+  return `${lowerIsBetter ? '적은 순 ' : ''}상위 ${percentile}%`;
 }
 
 export function percentChange(value: number | null, past: number | null) {

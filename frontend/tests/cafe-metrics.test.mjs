@@ -10,6 +10,8 @@ test('comparison converts quarterly sales and payments to monthly and daily per-
   assert.equal(metricValue('demand', { ...observation, transaction_count: null }, '2024Q1'), null);
   assert.equal(offsetQuarter('2026Q2', -3), '2025Q3');
   assert.equal(cityPosition(10, [10, 10, 5, 2]), '상위 25%');
+  assert.equal(cityPosition(10, [10, 10, 5, 2], true), '적은 순 상위 75%');
+  assert.equal(cityPosition(2, [10, 10, 5, 2], true), '적은 순 상위 25%');
 });
 
 test('rent uses per-ad rates, excludes known unit errors, and preserves valid zero deposits', () => {

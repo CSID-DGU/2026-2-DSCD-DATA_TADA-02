@@ -180,7 +180,7 @@ export default function App() {
       {view === 'pick' && <CandidatePicker areas={byArea} market={marketByCode} picks={picks} onToggle={toggle}
         onBack={() => go({ view: 'concerns' })} onNext={() => go({ view: 'compare' })} />}
       {view === 'compare' && <CafeComparison key={route.concerns.join(',')} areas={selected} concerns={route.concerns} market={marketByCode}
-        city={city} quarter={quarter} onPick={() => go({ view: 'pick' })} onConcerns={() => go({ view: 'concerns' })} onRemove={toggle}
+        city={city} quarter={quarter} onPick={() => go({ view: 'pick' })} onConcerns={() => go({ view: 'concerns' })}
         onReport={(code, section) => go({ view: 'report', code, section })} />}
       {view === 'report' && (reportArea
         ? <CafeReport key={reportArea.code} area={reportArea} areas={selected} openSection={route.section} concerns={route.concerns}

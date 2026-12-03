@@ -15,12 +15,12 @@ function MetricButtons({ value, onChange, label }: { value: Concern; onChange: (
       onClick={() => onChange(metric)}>{METRICS[metric].label}</button>)}</div>;
 }
 
-export default function CafeComparison({ areas, market, concerns, quarter, city, onPick, onConcerns, onRemove, onReport }: {
+export default function CafeComparison({ areas, market, concerns, quarter, city, onPick, onConcerns, onReport }: {
   areas: Area[]; market: Map<string, MarketArea>; concerns: Concern[]; quarter: string; city: Record<Concern, number[]>;
-  onPick: () => void; onConcerns: () => void; onRemove: (code: string) => void; onReport: (code: string, section: ReportSection) => void;
+  onPick: () => void; onConcerns: () => void; onReport: (code: string, section: ReportSection) => void;
 }) {
   const [metric, setMetric] = useState(concerns[0]);
-  const [descending, setDescending] = useState(true);
+  const [descending, setDescending] = useState(!METRICS[concerns[0]].lowerIsBetter);
   const [load, setLoad] = useState<{ key: string; data?: Comparison; error?: string }>();
   const [attempt, setAttempt] = useState(0);
   const codes = areas.map(area => area.code).join(',');
@@ -52,9 +52,11 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     return descending ? second - first : first - second;
   });
   const columns = [...concerns, ...CONCERNS.filter(item => !concerns.includes(item))];
-  const leader = rows.filter(row => row.values[concerns[0]] != null)
-    .sort((a, b) => b.values[concerns[0]]! - a.values[concerns[0]]!);
-  const top = leader.filter(row => row.values[concerns[0]] === leader[0]?.values[concerns[0]]);
+  const primary = concerns[0];
+  const primaryMetric = METRICS[primary];
+  const primaryValues = rows.flatMap(row => row.values[primary] == null ? [] : [row.values[primary]!]);
+  const primaryBest = primaryMetric.lowerIsBetter ? Math.min(...primaryValues) : Math.max(...primaryValues);
+  const top = rows.filter(row => row.values[primary] === primaryBest);
   const quarters = [-3, -2, -1, 0].map(offset => offsetQuarter(quarter, offset));
   const points = quarters.map(q => ({
     quarter: q, ...Object.fromEntries(rows.map(({ area }) => {
@@ -62,7 +64,7 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
       return [area.code, metricValue(metric, observation ?? (q === quarter ? market.get(area.code) : null), q)];
     })),
   }));
-  const chooseMetric = (item: Concern) => { setMetric(item); setDescending(true); };
+  const chooseMetric = (item: Concern) => { setMetric(item); setDescending(!METRICS[item].lowerIsBetter); };
 
   return <div className="compare">
     <header className="compare-head">
@@ -72,8 +74,9 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     <section className="panel cafe-summary" aria-labelledby="answer-title">
       <h2 id="answer-title">그래서 어디가 나아요?</h2>
       <p className="muted small">1순위 / {METRICS[concerns[0]].basis}</p>
-      {top.length ? <p><strong>{top.map(row => row.area.name).join(', ')}</strong>의 {METRICS[concerns[0]].label} 수치가 후보 중 가장 높아요.
-        {' '}<strong>{measure(top[0].values[concerns[0]], METRICS[concerns[0]].unit)}</strong></p>
+      {top.length ? <p><strong>{top.map(row => row.area.name).join(', ')}</strong>{primaryMetric.lowerIsBetter
+        ? '의 카페 수가 후보 중 가장 적어요.' : `의 ${primaryMetric.label} 수치가 후보 중 가장 높아요.`}
+        {' '}<strong>{measure(primaryBest, primaryMetric.unit)}</strong></p>
         : <p>{quarterLabel(quarter)}에 이 지표의 값이 있는 후보가 없어요.</p>}
     </section>
     <section className="panel" aria-labelledby="table-title">
@@ -91,30 +94,33 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
           <th scope="row"><div className="area-head"><span className="row-rank">{index + 1}</span>
             <div><button className="compare-name" style={{ color }} onClick={() => onReport(area.code, 'overview')}>{area.name}</button>
               <div className="small muted">{area.district}</div></div>
-            <button className="link tiny" aria-label={`${area.name} 빼기`} onClick={() => onRemove(area.code)}>빼기</button>
+
           </div></th>
           {columns.map(item => {
             const value = values[item];
             const available = rows.flatMap(row => row.values[item] == null ? [] : [row.values[item]!]);
             const distinct = new Set(available).size > 1;
-            const grade = value == null ? 'missing' : distinct && value === Math.max(...available) ? 'good'
-              : distinct && value === Math.min(...available) ? 'caution' : '';
+            const { lowerIsBetter } = METRICS[item];
+            const [lowest, highest] = [Math.min(...available), Math.max(...available)];
+            const [best, worst] = lowerIsBetter ? [lowest, highest] : [highest, lowest];
+            const grade = value == null ? 'missing' : distinct && value === best ? 'good'
+              : distinct && value === worst ? 'caution' : '';
             return <td className={item === metric ? 'active-col' : undefined} key={item}>
               <button className={`cafe-metric-cell ${grade}`} onClick={() => onReport(area.code, item)}>
                 <strong>{measure(value, METRICS[item].unit)}</strong>
-                {value != null && <small>{cityPosition(value, city[item])}</small>}
+                {value != null && <small>{cityPosition(value, city[item], lowerIsBetter)}</small>}
               </button>
             </td>;
           })}
         </tr>)}</tbody>
       </table></div>
-      <p className="muted small table-foot">파랑은 후보 중 최고값, 빨강은 최저값이에요. 서울 상위 비율은 지표 자료가 있는 상권에서 큰 값부터 계산했어요.</p>
+      <p className="muted small table-foot">파랑은 각 기준에서 유리한 값이에요. 매출과 손님은 많을수록, 카페 수는 적을수록 유리하게 표시해요. 서울 상위 비율도 같은 순서로 계산해요.</p>
     </section>
     <section className="panel" aria-labelledby="hist-title">
       <h2 id="hist-title">서울 안에서 어디쯤일까요?</h2>
       <p className="muted small">{METRICS[metric].basis} ({METRICS[metric].unit}) / 서울 상권 {measure(city[metric].length, '곳')}</p>
       <MetricButtons value={metric} onChange={chooseMetric} label="분포 고민 고르기" />
-      <Histogram values={city[metric]} markers={rows.map(row => ({ label: row.area.name, value: row.values[metric], color: row.color }))} unit={METRICS[metric].unit} />
+      <Histogram values={city[metric]} markers={rows.map(row => ({ code: row.area.code, label: row.area.name, value: row.values[metric], color: row.color }))} unit={METRICS[metric].unit} lowerIsBetter={METRICS[metric].lowerIsBetter} />
     </section>
     <section className="panel" aria-labelledby="trend-title">
       <h2 id="trend-title">최근 1년 추세</h2>

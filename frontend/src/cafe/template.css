@@ -1387,7 +1387,7 @@ th.active-col .sort-btn b {
 
 .overview-table .area-head {
   display: grid;
-  grid-template-columns: 26px 1fr;
+  grid-template-columns: 26px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
 }
@@ -1419,11 +1419,6 @@ th.active-col .sort-btn b {
   color: var(--blue-500);
 }
 
-.link.tiny {
-  font-size: 12px;
-  color: var(--grey-500);
-  padding: 0;
-}
 
 .overview-table tbody tr>* {
   height: 1px;
@@ -2034,9 +2029,6 @@ th.active-col .sort-btn b {
   margin: 0;
 }
 
-.overview-table .area-head {
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-}
 
 .cafe-metric-cell {
   display: grid;
@@ -2070,18 +2062,12 @@ th.active-col .sort-btn b {
 
 .cafe-histogram svg {
   width: 100%;
-  min-width: 365px;
+  min-width: 310px;
   display: block;
   fill: var(--grey-700);
   font-size: 12px;
 }
 
-.cafe-chart-key {
-  display: flex;
-  gap: 8px 16px;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
 
 .pick-map .map-hint {
   padding-inline: 14px;
@@ -2143,10 +2129,6 @@ th.active-col .sort-btn b {
     grid-template-columns: 23px minmax(0, 1fr);
   }
 
-  .overview-table .area-head .tiny {
-    grid-column: 2;
-    justify-self: start;
-  }
 }
 
 .candidate-street-frame {
