@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import type { MultiPolygon } from 'geojson';
 import 'leaflet/dist/leaflet.css';
 import { OPEN_STREET_MAP } from './mapTiles';
 import { MIN_STORES } from './matching.mjs';
@@ -161,15 +162,27 @@ const locationIcons = {
     html: '<span class="location-marker-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h12v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm12 1h2a2 2 0 0 1 0 4h-2M3 20h15M8 5V3m4 2V3"/></svg></span>' }),
 };
 
-export function LocationMap({ area, rentals, stores, selectedRentalId, selectedStoreId, hovered, radius, onSelectRental, onSelectStore, demo }: {
+export function LocationMap({ area, rentals, stores, selectedRentalId, selectedStoreId, hovered, radius, onSelectRental, onSelectStore, demo, highlightArea = false }: {
   area: Area; rentals: Rental[]; stores: Store[]; selectedRentalId: string; selectedStoreId: string;
   hovered: LocationPoint | null; radius?: number;
-  onSelectRental: (id: string) => void; onSelectStore: (id: string) => void; demo: boolean;
+  onSelectRental: (id: string) => void; onSelectStore: (id: string) => void; demo: boolean; highlightArea?: boolean;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const markers = useRef<Record<LocationPoint['kind'], Map<string, L.Marker>> | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const [tileError, setTileError] = useState(false);
+  const [outline, setOutline] = useState<{ code: string; geometry: MultiPolygon | null }>();
+  const boundary = highlightArea && outline?.code === area.code ? outline.geometry : null;
+  useEffect(() => {
+    if (!highlightArea) return;
+    let cancelled = false;
+    import('./cafe/commercialAreaGeometry').then(({ commercialAreaBoundary }) => {
+      if (!cancelled) setOutline({ code: area.code, geometry: commercialAreaBoundary(area.code) });
+    }).catch(() => {
+      if (!cancelled) setOutline({ code: area.code, geometry: null });
+    });
+    return () => { cancelled = true; };
+  }, [area.code, highlightArea]);
   const selectedRental = rentals.find(rental => rental.id === selectedRentalId);
   const selectedStore = stores.find(store => store.id === selectedStoreId);
   const referenceRental = radius ? selectedRental : undefined;
@@ -181,6 +194,17 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
     const byKind = { rental: new Map<string, L.Marker>(), store: new Map<string, L.Marker>() };
     markers.current = byKind;
     map.eachLayer(item => { if (item instanceof L.TileLayer) item.on('tileerror', () => setTileError(true)); });
+    let areaBounds: L.LatLngBounds | undefined;
+    if (boundary) {
+      const rings = boundary.coordinates.flat().map(ring => ring.map(([longitude, latitude]): L.LatLngTuple => [latitude, longitude]));
+      L.polygon([[[-85, -180], [-85, 180], [85, 180], [85, -180]], ...rings], {
+        fillRule: 'evenodd', stroke: false, fillColor: '#fff', fillOpacity: .78, interactive: false,
+      }).addTo(layer);
+      areaBounds = L.geoJSON(boundary, {
+        interactive: false, style: { color: '#1458a8', weight: 3, fillColor: '#3182f6', fillOpacity: .05 },
+      }).addTo(layer).getBounds();
+    }
+
     const ring = radius && referenceRental ? L.circle([referenceRental.latitude, referenceRental.longitude], { radius, color: '#3182F6', dashArray: '7 6', fillOpacity: .07 }).addTo(layer) : null;
     const addMarker = (point: Pick<Rental, 'id' | 'latitude' | 'longitude'>, kind: LocationPoint['kind'], name: string, select: (id: string) => void) => {
       const marker = L.marker([point.latitude, point.longitude], { icon: locationIcons[kind], riseOnHover: true })
@@ -195,12 +219,13 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
       addMarker(store, 'store', store.name, onSelectStore);
     }
     if (ring) map.fitBounds(ring.getBounds(), { padding: [22, 22], maxZoom: 17 });
+    else if (areaBounds?.isValid()) map.fitBounds(areaBounds, { padding: [26, 26], maxZoom: 17 });
     else if (rentals.length + stores.length > 0) {
       map.fitBounds(L.latLngBounds([...rentals, ...stores].map(item => [item.latitude, item.longitude])), { padding: [24, 24], maxZoom: 17 });
     }
     const observer = new ResizeObserver(() => map.invalidateSize()); observer.observe(element.current);
     return () => { observer.disconnect(); markers.current = null; mapRef.current = null; map.remove(); };
-  }, [area, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore]);
+  }, [area, boundary, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore]);
 
   useEffect(() => {
     const byKind = markers.current;
@@ -216,11 +241,11 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
         marker.setZIndexOffset(pointed ? 1000 : selected ? 500 : 0);
       }
     }
-  }, [area, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore, selectedRentalId, selectedStoreId, hovered]);
+  }, [area, boundary, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore, selectedRentalId, selectedStoreId, hovered]);
 
   useEffect(() => {
     const selected = selectedStore ?? selectedRental;
     if (selected) mapRef.current?.panInside([selected.latitude, selected.longitude], { padding: [24, 24] });
   }, [selectedStore, selectedRental]);
-  return <div className="map-shell"><div ref={element} className="map-canvas detail-map" role="region" aria-label="임대 매물과 카페 지도" /><p className="map-caption">{demo ? '개발용 예시 위치예요.' : '공개 자료에서 확보한 위치예요.'}</p>{tileError && <p role="status">배경지도를 불러오지 못했어요. 왼쪽 목록에서 위치와 조건을 볼 수 있어요.</p>}</div>;
+  return <div className="map-shell"><div ref={element} className="map-canvas detail-map" role="region" aria-label="임대 매물과 카페 지도" /><p className="map-caption">{boundary ? `파란 테두리는 ${area.name} 상권 경계예요.` : demo ? '개발용 예시 위치예요.' : '공개 자료에서 확보한 위치예요.'}</p>{tileError && <p role="status">배경지도를 불러오지 못했어요. 왼쪽 목록에서 위치와 조건을 볼 수 있어요.</p>}</div>;
 }

@@ -72,8 +72,10 @@ export default function CafeLocations({ detail }: { detail: Detail }) {
                 <p className="muted small">보증금 {money(rental.deposit_krw)} / {measure(rental.area_m2, '㎡')} / {rental.floor ?? '층 미확보'}</p>
                 {rentPerM2 != null && <p className="muted small">㎡당 {measure(rentPerM2, '원')} / 10평 환산 {money(rentPerM2 * PYEONG_M2 * 10)}</p>}
                 <p className="muted small">{rental.source_name} {rental.observed_at.slice(0, 10)}{rental.is_transfer && ' / 권리금 매물'}</p>
-                {rental.source_url && <a href={rental.source_url} target="_blank" rel="noreferrer">광고 원문 보기</a>}
-                <button className="link" onClick={() => { selectRental(rental.id); setView('stores'); }}>이 매물 주변 카페 보기</button>
+                <div className="rental-card-actions">
+                  <button type="button" onClick={() => { selectRental(rental.id); setView('stores'); }}>이 매물 주변 카페 보기</button>
+                  {rental.source_url && <a href={rental.source_url} target="_blank" rel="noreferrer">광고 원문 보기 <span aria-hidden="true">↗</span></a>}
+                </div>
             </LocationCard>;
           })}
           {!rentals.length && <p className="muted small">수집된 임대 매물이 없어요.</p>}
@@ -90,7 +92,7 @@ export default function CafeLocations({ detail }: { detail: Detail }) {
       </div>
       <LocationMap area={area} rentals={rentals} stores={visibleStores}
         selectedRentalId={listing} selectedStoreId={selectedStore} hovered={hover} radius={key ? radius : undefined}
-        onSelectRental={selectRental} onSelectStore={selectStore} demo={detail.meta.data_mode === 'demo'} />
+        onSelectRental={selectRental} onSelectStore={selectStore} demo={detail.meta.data_mode === 'demo'} highlightArea />
     </div>
     <p className="muted small">10평 예상 월세는 유효 매물의 ㎡당 월세 중앙값을 환산했어요. 실제 계약 조건은 광고 원문에서 확인해 주세요.</p>
   </>;

@@ -2392,3 +2392,68 @@ th.active-col .sort-btn b {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.report-location-layout .rental-row.location-card {
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 1px solid var(--grey-300);
+  border-radius: 12px;
+  background: var(--grey-50);
+}
+
+.report-location-layout .rental-row.location-card:hover {
+  border-color: #96b9e4;
+}
+
+.report-location-layout .rental-row.location-card.selected {
+  border-color: var(--blue-500);
+  background: var(--blue-50);
+}
+
+.report-location-layout .rental-row > p {
+  margin: 5px 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rental-card-actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--grey-200);
+}
+
+.rental-card-actions button,
+.rental-card-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--blue-600);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rental-card-actions button {
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.rental-card-actions button:hover:not(:disabled) {
+  background: #174fa8;
+}
+
+.rental-card-actions a {
+  background: #fff;
+  color: var(--blue-600);
+  text-decoration: none;
+}
+
+.rental-card-actions a:hover {
+  background: var(--blue-50);
+}
