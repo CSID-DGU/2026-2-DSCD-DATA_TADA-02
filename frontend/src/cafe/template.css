@@ -1943,6 +1943,33 @@ th.active-col .sort-btn b {
   margin: 4px 0 0;
 }
 
+.cafe-competition-trends {
+  display: grid;
+  gap: 10px;
+}
+
+.cafe-competition-trend {
+  min-width: 0;
+  padding: 12px 12px 2px;
+  border: 1px solid var(--grey-200);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.cafe-competition-trend h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.cafe-competition-trend h4 span {
+  color: var(--grey-600);
+  font-weight: 400;
+}
+
+.cafe-competition-trend .recent-trend {
+  margin-top: 0;
+}
+
 .recent-trend {
   margin-top: 12px;
 }

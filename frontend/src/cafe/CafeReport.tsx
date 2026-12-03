@@ -93,6 +93,9 @@ function Competition({ detail, market }: { detail: Detail; market: MarketArea | 
   const current = detail.current;
   const franchise = current?.store_count && market?.franchise_store_count != null
     ? market.franchise_store_count / current.store_count * 100 : null;
+  const points = detail.observations.slice(-12).map(item => ({
+    quarter: item.quarter, stores: item.store_count, sales: totalTenThousand(item.total_sales_krw),
+  }));
   const pair = market?.opened_store_count != null || market?.closed_store_count != null
     ? `${measure(market.opened_store_count, '곳')} / ${measure(market.closed_store_count, '곳')}` : '자료 없음';
 
@@ -104,10 +107,15 @@ function Competition({ detail, market }: { detail: Detail; market: MarketArea | 
       ['프랜차이즈', measure(market?.franchise_store_count, '곳'), franchise == null ? undefined : `전체 카페의 ${measure(franchise, '%')}`],
     ]} />
     <h3>카페 수와 상권 전체 매출 추이</h3>
-    <Timeline label="상권 카페 수와 총매출" units={{ stores: '곳', sales: '만 원' }}
-      points={detail.observations.slice(-12).map(item => ({ quarter: item.quarter, stores: item.store_count, sales: totalTenThousand(item.total_sales_krw) }))}
-      series={[{ key: 'stores', label: '카페 수 (왼쪽)', color: '#3182F6', axis: 'stores' },
-        { key: 'sales', label: '상권 전체 분기 매출 (오른쪽)', color: '#8754D3', axis: 'sales' }]} />
+    <div className="cafe-competition-trends">
+      {[
+        { key: 'stores', label: '카페 수', unit: '곳', color: '#3182F6' },
+        { key: 'sales', label: '상권 전체 분기 매출', unit: '만 원', color: '#8754D3' },
+      ].map(({ key, label, unit, color }) => <div className="cafe-competition-trend" key={key}>
+        <h4>{label} <span>({unit})</span></h4>
+        <Timeline label={label + ' 추이'} units={{ main: unit }} points={points} series={[{ key, label, color }]} compact />
+      </div>)}
+    </div>
     <p className="muted small">점포 수와 개업 및 폐업 건수는 서울시 상권 통계 기준이에요.</p>
   </>;
 }

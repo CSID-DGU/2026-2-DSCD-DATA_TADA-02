@@ -5,8 +5,8 @@ import { cityPosition, measure, round } from '../cafeMetrics';
 export type Series = { key: string; label: string; color: string; dashed?: boolean; axis?: string };
 export type Point = { quarter: string } & Record<string, string | number | null>;
 
-export function Timeline({ points, series, units, label, compressScale = false }: {
-  points: Point[]; series: Series[]; units: Record<string, string>; label: string; compressScale?: boolean;
+export function Timeline({ points, series, units, label, compressScale = false, compact = false }: {
+  points: Point[]; series: Series[]; units: Record<string, string>; label: string; compressScale?: boolean; compact?: boolean;
 }) {
   if (!series.some(item => points.some(point => typeof point[item.key] === 'number'))) {
     return <p className="notice">표시할 분기 자료가 없어요.</p>;
@@ -30,19 +30,24 @@ export function Timeline({ points, series, units, label, compressScale = false }
     const evenlySpaced = Array.from({ length: 5 }, (_, index) => fromScale(start + span * index / 4));
     ticks = evenlySpaced.filter((value, index) => !evenlySpaced.slice(0, index).some(other => round(other) === round(value)));
   }
+  const fitDomain = ([min, max]: readonly [number, number]): [number, number] => {
+    const inset = min === max ? Math.max(Math.abs(min) * .02, 1) : (max - min) * .15;
+    return [min >= 0 ? Math.max(0, min - inset) : min - inset, max + inset];
+  };
   return <div className="recent-trend" role="group" aria-label={label}>
-    <ResponsiveContainer width="100%" height={290} minWidth={0}>
+    <ResponsiveContainer width="100%" height={compact ? 164 : 290} minWidth={0}>
       <LineChart data={points} margin={{ top: 16, right: 8, bottom: 5, left: 8 }}>
         <CartesianGrid vertical={false} stroke="#E5E8EB" />
         <XAxis dataKey="quarter" fontSize={12} tickLine={false} tickFormatter={value => value.replace(/^20/, '')} />
         {axes.map((axis, index) => <YAxis key={axis} yAxisId={axis} orientation={index === 0 ? 'left' : 'right'}
-          width={compressScale ? 70 : 52} fontSize={11} axisLine={false} tickLine={false} tickFormatter={round}
-          scale={compressScale ? 'symlog' : undefined} domain={domain} ticks={ticks} />)}
+          width={compressScale || compact ? 70 : 52} fontSize={11} axisLine={false} tickLine={false} tickFormatter={round}
+          scale={compressScale ? 'symlog' : undefined} domain={domain ?? (compact ? fitDomain : undefined)} ticks={ticks}
+          tickCount={compact ? 4 : undefined} allowDecimals={!compact || units[axis] !== '곳'} />)}
         <Tooltip formatter={(value, name) => {
           const item = series.find(candidate => candidate.label === name);
           return measure(typeof value === 'number' ? value : null, units[item?.axis ?? axes[0]]);
         }} />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
+        {!compact && <Legend wrapperStyle={{ fontSize: 12 }} />}
         {series.map(item => <Line key={item.key} yAxisId={item.axis ?? axes[0]} type="linear" dataKey={item.key}
           name={item.label} stroke={item.color} strokeWidth={2.5} strokeDasharray={item.dashed ? '6 5' : undefined}
           dot={{ r: 3 }} activeDot={{ r: 5 }} isAnimationActive={false} />)}
