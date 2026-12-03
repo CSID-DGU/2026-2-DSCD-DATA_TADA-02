@@ -16,20 +16,19 @@ export function Timeline({ points, series, units, label, compressScale = false }
     const value = point[key];
     return typeof value === 'number' && Number.isFinite(value) ? [value] : [];
   })) : [];
-  const observedMin = Math.min(...values);
-  const observedMax = Math.max(...values);
-  const padding = Math.max(.1, observedMax * .05);
-  const domain: [number, number] = observedMin === observedMax
-    ? [Math.max(0, observedMin - padding), observedMax + padding]
-    : [observedMin, observedMax];
-  // Space ticks evenly on the symmetric-log axis while labeling them in actual units.
+  let domain: [number, number] | undefined;
   let ticks: number[] | undefined;
   if (values.length) {
-    const start = Math.log1p(observedMin);
-    const span = Math.log1p(observedMax) - start;
-    const evenlySpaced = Array.from({ length: 5 }, (_, index) => Math.expm1(start + span * index / 4));
+    const toScale = (value: number) => Math.sign(value) * Math.log1p(Math.abs(value));
+    const fromScale = (value: number) => Math.sign(value) * Math.expm1(Math.abs(value));
+    const start = toScale(Math.min(...values));
+    const end = toScale(Math.max(...values));
+    const span = end - start;
+    // Leave room inside the plot for the full dots at both extremes.
+    const inset = Math.max(span * .06, .025);
+    domain = [fromScale(start - inset), fromScale(end + inset)];
+    const evenlySpaced = Array.from({ length: 5 }, (_, index) => fromScale(start + span * index / 4));
     ticks = evenlySpaced.filter((value, index) => !evenlySpaced.slice(0, index).some(other => round(other) === round(value)));
-    ticks = ticks.map(value => Math.max(domain[0], Math.min(domain[1], value)));
   }
   return <div className="recent-trend" role="group" aria-label={label}>
     <ResponsiveContainer width="100%" height={290} minWidth={0}>
@@ -38,8 +37,7 @@ export function Timeline({ points, series, units, label, compressScale = false }
         <XAxis dataKey="quarter" fontSize={12} tickLine={false} tickFormatter={value => value.replace(/^20/, '')} />
         {axes.map((axis, index) => <YAxis key={axis} yAxisId={axis} orientation={index === 0 ? 'left' : 'right'}
           width={compressScale ? 70 : 52} fontSize={11} axisLine={false} tickLine={false} tickFormatter={round}
-          scale={compressScale ? 'symlog' : undefined} domain={values.length ? domain : undefined} ticks={ticks}
-          padding={compressScale ? { top: 7, bottom: 7 } : undefined} allowDataOverflow={compressScale} />)}
+          scale={compressScale ? 'symlog' : undefined} domain={domain} ticks={ticks} />)}
         <Tooltip formatter={(value, name) => {
           const item = series.find(candidate => candidate.label === name);
           return measure(typeof value === 'number' ? value : null, units[item?.axis ?? axes[0]]);
