@@ -4,14 +4,14 @@
 - 리전: 서울 `asia-northeast3`.
 - 서비스: `data-tada`.
 - 공개 주소: [DATA TADA 서비스](https://data-tada-265941513825.asia-northeast3.run.app).
-- 운영 상태 확인일: 2026-11-25. 리비전 `data-tada-no-ttl-1125`, 트래픽 100%.
+- 운영 상태 확인일: 2026-12-03. 리비전 `data-tada-cafe-1203`, 트래픽 100%.
 - 이미지 저장소: `asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service`.
 - 서버 실행 계정: `data-tada-runtime@data-tada-capstone-20261109.iam.gserviceaccount.com`.
 - 데이터: Supabase의 읽기 전용 상권 통계, 기준 예측, 수집 임대 광고, 카페와 메뉴.
-- LLM: 활성. 방문자 토큰 없이 공개 해설을 제공한다.
-- 후보는 지도에서 선택한다. 임대 비교와 입지 상세에서 실데이터를 조회하며, 매물 원문 링크와 반경 내 카페를 제공한다.
+- LLM: 비활성. 14주차 화면은 수치와 차트를 제공하며 해설 API를 요청하지 않는다.
+- 매출, 결제 빈도, 카페 수 중 고민을 고른 뒤 지도나 목록에서 상권을 선택한다. 임대 비교와 입지 상세에서는 매물 원문 링크와 기준 매물 반경 내 카페를 제공한다.
 
-후보는 최대 5개까지 비교한다. 비교와 상세 AI 해설에는 요청 후 경과 시간을 표시한다. 브라우저에서 해설을 자동으로 요청한다. 서버는 저장본을 불러오고, 저장본이 없는 경우 OpenAI로 해설을 생성한다.
+후보는 2~5개까지 비교한다. 비교표와 서울 분포, 최근 4분기 추세가 처음에 보여주는 기준은 사용자가 고른 1순위 고민이다.
 
 입지 데이터를 읽는 서버를 배포하기 전에 [읽기 권한 SQL](../scripts/sql/location_service_access.sql)을 적용한다. 기존 운영 서버 계정에 필요한 조회 권한만 추가한다. [서버 코드 구조](server.md) / [DB 스키마](database.md)
 
@@ -32,8 +32,8 @@ gcloud builds submit . --tag=asia-northeast3-docker.pkg.dev/data-tada-capstone-2
 | `APP_ENV` | `production` |
 | `DATA_MODE` | `supabase` |
 | `SEED_ON_START` | `false` |
-| `LLM_ENABLED` | `true` |
-| `LLM_PUBLIC_ACCESS` | `true` |
+| `LLM_ENABLED` | `false` |
+| `LLM_PUBLIC_ACCESS` | `false` |
 | `OPENAI_MODEL` | `gpt-6.1-terra` |
 | `LLM_TIMEOUT_SECONDS` | `75` |
 | `OPENAI_API_KEY` | Secret Manager의 `data-tada-openai-api-key` 버전 1 |
@@ -56,12 +56,12 @@ Supabase 접속 정보는 서버 계정만 읽도록 Secret Manager에 보관한
 ## 배포
 
 ```powershell
-gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261125-bd562c0 --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review
+gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261203-297beab --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review '--update-env-vars=LLM_ENABLED=false,LLM_PUBLIC_ACCESS=false'
 ```
 
 화면과 API는 같은 HTTPS 주소에서 제공한다. 최소 인스턴스는 0개로 설정해 요청이 없을 때 상시 실행을 피하고, 최대 인스턴스는 2개로 제한한다. 사용량에 따라 Cloud Run, Cloud Build, Artifact Registry와 Secret Manager 비용이 발생할 수 있다.
 
-기존 서비스에 후속 배포할 때는 이미지 태그를 새 빌드로 바꾼다. 이 명령은 연결된 환경 변수와 비밀을 유지한다. 검증 주소의 `/health/ready`는 해설 테이블 조회도 확인한다. `/api/v1/config`의 해설 활성화와 방문자 인증 여부를 점검하고, 토큰 없이 비교 및 상세 해설을 조회할 수 있는지 확인한다. `/metrics`는 인증 없이 접근하면 401이어야 한다. 검증이 끝나면 공개 트래픽을 전환한다.
+후속 배포는 이미지 태그를 새 빌드에 맞춘다. 검증 주소의 `/health/ready`와 `/api/v1/config`에서 Supabase 준비 상태와 LLM 비활성을 확인한다. 후보 선택, 비교, 상세 분석에서 실데이터가 보이고 해설 요청이 없으면 공개 트래픽을 전환한다.
 
 ## 배포 확인
 
@@ -90,3 +90,5 @@ gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-cap
 같은 날 방문자 인증을 제거한 `jsw`의 `41d1cba`를 Cloud Build `724520e9-71cc-4d25-b465-6348df8d296d`로 빌드했다. `data-tada-public-ai-1124`에서 공개 해설을 활성화하고 공개 트래픽 100%를 전환했다. 검증 주소에서는 토큰 없이 성수역 수요 해설을 9.5초에 새로 생성하고 두 번째 요청에서 저장본을 불러왔다. 공개 주소의 Chrome에서 입력칸 없이 비교와 상세 해설 본문을 확인했다. 공개 API에서는 저장된 종합해설과 상세 해설 4종을 반환했고, 인증 없는 `/metrics` 요청은 401이었다. 직전 공개 리비전은 `data-tada-ai-timer-1124`다.
 
 2026-11-25에는 `jsw`의 `bd562c0`를 Cloud Build `58bbc936-dda1-48ec-9c53-e96f76f76857`로 빌드해 `data-tada-no-ttl-1125`에 배포했다. 비교 해설의 24시간 유효기간을 제거했다. 검증 주소와 공개 주소의 준비 상태, 기존 비교 및 상세 해설 반환을 확인했다. 공개 트래픽은 새 리비전으로 100% 전환했고 직전 리비전은 `data-tada-public-ai-1124`다.
+
+2026-12-03에는 `jsw`의 `297beab`을 Cloud Build `09576399-71ec-466d-8d0f-d4b76b0de76e`로 빌드했다. `data-tada-cafe-1203`을 검증 주소에 배포한 뒤 기존 공개 주소의 트래픽을 100% 전환했다. 두 주소에서 Supabase 준비 상태, 서울 상권 1,596곳, 결측 후보가 포함된 5곳 비교와 6번째 후보 제한, 성수역 두 분기 예측과 매물 반경 조회, PC 및 모바일 화면을 확인했다. `LLM_ENABLED=false`로 운영하며 브라우저의 해설 요청은 0건이었다. 직전 리비전은 `data-tada-no-ttl-1125`다.
