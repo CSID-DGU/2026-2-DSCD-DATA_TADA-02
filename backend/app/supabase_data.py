@@ -87,6 +87,7 @@ def distribution(total, shares, start: date, *, population: bool):
     # Offsets follow the verified source share_dictionary.json. Sales uses counts, not amounts.
     return {
         "unit": "명 (추정)" if population else "건",
+        "total": total,
         "age_basis": "분기 합계", "weekday_basis": "해당 요일의 실제 일수로 나눈 일평균",
         "time_basis": "분기 합계",
         "age": bins(["10대", "20대", "30대", "40대", "50대", "60대 이상"], 2 if population else 40),

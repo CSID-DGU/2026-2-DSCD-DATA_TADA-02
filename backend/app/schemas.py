@@ -183,6 +183,7 @@ class DistributionBin(BaseModel):
 
 class Distribution(BaseModel):
     unit: str
+    total: float | None = None
     age_basis: str
     weekday_basis: str
     time_basis: str

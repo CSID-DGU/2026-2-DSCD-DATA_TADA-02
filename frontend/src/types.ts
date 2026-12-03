@@ -27,7 +27,7 @@ export type ComparisonItem = { area: Area; metrics: Metrics | null; rentals: Ren
 export type Meta = { data_mode: string; data_version: string; quarter: string; warning: string };
 export type Comparison = { meta: Meta; items: ComparisonItem[] };
 export type Bin = { label: string; value: number | null; share_pct: number | null };
-export type Distribution = { unit: string; age_basis: string; weekday_basis: string; time_basis: string; age: Bin[]; weekday: Bin[]; time: Bin[] };
+export type Distribution = { unit: string; total?: number | null; age_basis: string; weekday_basis: string; time_basis: string; age: Bin[]; weekday: Bin[]; time: Bin[] };
 export type Detail = {
   meta: Meta; area: Area; current: Metrics | null; observations: Observation[];
   forecast: { model_version: string; interval_method: string; coverage_validated: boolean; points: {

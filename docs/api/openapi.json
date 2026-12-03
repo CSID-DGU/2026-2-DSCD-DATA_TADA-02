@@ -1373,6 +1373,17 @@
             "type": "string",
             "title": "Unit"
           },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
           "age_basis": {
             "type": "string",
             "title": "Age Basis"

@@ -1,139 +1,192 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from './api';
+import { useEffect, useMemo, useState } from 'react';
 import AnalysisIcon from './AnalysisIcon';
-import { customerLabel, DEFAULT_PROFILE, parseState, serializeState, type AppState, type DiagnoseStep, type Profile } from './concerns.mjs';
-import { screenAreas } from './matching.mjs';
-import { toggleCandidate } from './selection.mjs';
-import Compare from './screens/Compare';
-import Diagnose from './screens/Diagnose';
-import Report from './screens/Report';
-import Results from './screens/Results';
-import Start from './screens/Start';
-import { concernShort, quarterLabel, regionLabel } from './screens/shared';
+import { api } from './api';
+import CandidatePicker from './cafe/CandidatePicker';
+import CafeComparison, { type ReportSection } from './cafe/CafeComparison';
+import CafeReport from './cafe/CafeReport';
+import { CONCERNS, METRICS, measure, metricValue, quarterLabel, type Concern } from './cafeMetrics';
+import { MAX_CANDIDATES, toggleCandidate } from './selection.mjs';
 import type { Area, Config, MarketArea, MarketOverview } from './types';
 
 const FALLBACK_QUARTER = '2026Q2';
+const VIEWS = ['start', 'concerns', 'pick', 'compare', 'report'] as const;
+const SECTIONS: ReportSection[] = ['overview', ...CONCERNS, 'rent', 'checklist'];
+type View = typeof VIEWS[number];
+type Route = { view: View; concerns: Concern[]; picks: string[]; code: string; section: ReportSection };
 
-function ProfileBar({ profile, region, onEdit }: { profile: Profile; region: string; onEdit: (step: DiagnoseStep) => void }) {
-  const customers = customerLabel(profile);
-  return <div className="profile-bar" aria-label="내 고민 요약">
-    <span className="profile-title">내 고민</span>
-    {profile.concerns.map((key, i) => <span className="profile-chip" key={key}><b>{i + 1}</b>{concernShort(key)}</span>)}
-    <span className="profile-chip plain">{region}</span>
-    {profile.concerns.includes('demand') && customers && <span className="profile-chip plain">{customers}</span>}
-    {profile.concerns.includes('rent') && <span className="profile-chip plain">{profile.pyeong}평{profile.rentCap ? ` · 월 ${profile.rentCap}만 원 이하` : ''}</span>}
-    <button type="button" className="link" onClick={() => onEdit('concerns')}>고민 바꾸기</button>
+const contains = <T extends string>(values: readonly T[], input: string): input is T =>
+  values.some(value => value === input);
+
+function readRoute(): Route {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const requested = params.get('v') ?? '';
+  const view = requested === 'diagnose' ? 'concerns' : requested === 'results' ? 'pick' : requested;
+  const section = params.get('section') ?? '';
+  const concerns = (params.get('c') ?? '').split(',').filter(item => contains(CONCERNS, item)) as Concern[];
+  return {
+    view: contains(VIEWS, view) ? view : 'start',
+    concerns: [...new Set(concerns)],
+    picks: [...new Set((params.get('pick') ?? '').split(',').filter(Boolean))].slice(0, MAX_CANDIDATES),
+    code: params.get('area') ?? '',
+    section: contains(SECTIONS, section) ? section : 'overview',
+  };
+}
+
+function Start({ quarter, count, onStart }: { quarter: string; count: number; onStart: () => void }) {
+  const steps = [
+    ['어디가 나아?', '내가 고른 고민부터 후보의 실제 수치를 비교해요.'],
+    ['서울 안에서 어디쯤이야?', '매출, 손님, 카페 수의 서울 내 위치와 최근 1년 흐름을 보여 드려요.'],
+    ['임대료는 얼마야?', '후보별 1층 매물의 10평당 월세, 보증금, 매물 수를 살펴봐요.'],
+    ['한 곳씩 자세히 보면?', '상권별 상세 분석에서 고민 순서대로 지표와 향후 두 분기 매출 예측을 보여 드려요.'],
+    ['직접 가서 뭘 봐야 해?', '주변 카페와 매물을 지도에서 보고, 현장에서 확인할 항목을 챙겨요.'],
+  ];
+  return <div className="start">
+    <section className="hero">
+      <p className="eyebrow">서울 카페 상권 비교</p>
+      <h1>생각해 둔 상권들,<br />어디가 나을지 같이 골라 드려요</h1>
+      <p className="lead"><strong>가장 큰 고민</strong>부터 고르고, 후보 상권 <strong>2~5곳</strong>을 골라 주세요.<br />
+        서울 안 위치와 추세, 직접 가서 확인할 항목까지 한 곳에서 살펴봐요.</p>
+      <div className="hero-actions"><button className="primary big" onClick={onStart}>고민부터 고르기</button>
+        <span className="muted">서울 상권 {measure(count, '곳')} / {quarterLabel(quarter)}</span></div>
+    </section>
+    <section className="start-steps"><h2>이렇게 비교해요</h2><ol>{steps.map(([title, copy], index) =>
+      <li key={title}><b aria-hidden="true">{index + 1}</b><strong>{title}</strong><span>{copy}</span></li>)}</ol></section>
+    <div className="start-caution" role="note"><strong>꼭 읽어 주세요</strong>
+      <p>상권 평균은 내 가게의 매출과 다를 수 있어요. 공개 자료를 바탕으로 후보를 좁히고 실제 입지는 현장에서 확인해 주세요.</p>
+      <p>서울시가 공개한 <b>{quarterLabel(quarter)} 자료</b>를 사용해 현재 상황과 차이가 있을 수 있어요.</p>
+    </div>
+  </div>;
+}
+
+function Concerns({ values, onChange, onBack, onNext }: {
+  values: Concern[]; onChange: (values: Concern[]) => void; onBack: () => void; onNext: () => void;
+}) {
+  return <div className="flow diagnose">
+    <h1>카페를 열 곳을 고를 때 무엇이 가장 중요하세요?</h1>
+    <p className="muted">가장 중요한 고민부터 눌러 주세요. 한 가지만 골라도 돼요.</p>
+    <div className="concern-grid">{CONCERNS.map(metric => {
+      const index = values.indexOf(metric);
+      return <button key={metric} className="concern-card" aria-pressed={index >= 0}
+        onClick={() => onChange(index >= 0 ? values.filter(value => value !== metric) : [...values, metric])}>
+        <span className="concern-order" aria-hidden="true">{index >= 0 ? index + 1 : ''}</span>
+        <span><strong>{METRICS[metric].title}</strong><small>{METRICS[metric].description}</small></span>
+      </button>;
+    })}</div>
+    {values.length > 0 && <p className="order-note">비교 순서 / {values.map(metric => METRICS[metric].label).join(' → ')}
+      {' '}<button className="link" onClick={() => onChange([])}>다시 고르기</button></p>}
+    <div className="diagnose-nav"><button onClick={onBack}>이전</button>
+      <button className="primary" disabled={!values.length} onClick={onNext}>후보 상권 고르기</button></div>
   </div>;
 }
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => parseState(location.hash));
-  const [config, setConfig] = useState<Config | null>(null);
-  const [areas, setAreas] = useState<Area[]>([]);
-  const [market, setMarket] = useState<MarketOverview | null>(null);
+  const [route, setRoute] = useState(readRoute);
+  const [catalog, setCatalog] = useState<{ config: Config; items: Area[] }>();
+  const [market, setMarket] = useState<MarketOverview>();
   const [error, setError] = useState('');
-  const [loadVersion, setLoadVersion] = useState(0);
-  const [returnView, setReturnView] = useState<'results' | 'compare'>('results');
+  const [marketError, setMarketError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [marketAttempt, setMarketAttempt] = useState(0);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    let active = true;
-    setError('');
-    Promise.all([api<Config>('/config'), api<{ items: Area[] }>('/areas')])
-      .then(([settings, catalog]) => {
-        if (!active) return;
-        setConfig(settings); setAreas(catalog.items);
-        return api<MarketOverview>(`/market/overview?quarter=${settings.quarters[0] ?? FALLBACK_QUARTER}`);
-      })
-      .then(overview => { if (active && overview) setMarket(overview); })
-      .catch(err => { if (active) setError(err.message); });
-    return () => { active = false; };
-  }, [loadVersion]);
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    Promise.all([api<Config>('/config', options), api<{ items: Area[] }>('/areas', options)])
+      .then(([config, areas]) => setCatalog({ config, items: areas.items }))
+      .catch(err => { if (!controller.signal.aborted) setError(err.message); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  const quarter = catalog?.config.quarters[0] ?? FALLBACK_QUARTER;
 
   useEffect(() => {
-    const sync = () => setState(parseState(location.hash));
-    window.addEventListener('popstate', sync);
-    return () => window.removeEventListener('popstate', sync);
+    if (!catalog) return;
+    const controller = new AbortController();
+    api<MarketOverview>(`/market/overview?quarter=${encodeURIComponent(quarter)}`, { signal: controller.signal })
+      .then(setMarket).catch(err => { if (!controller.signal.aborted) setMarketError(err.message); });
+    return () => controller.abort();
+  }, [catalog, quarter, marketAttempt]);
+
+  useEffect(() => {
+    const sync = () => { setRoute(readRoute()); setNotice(''); };
+    addEventListener('hashchange', sync);
+    addEventListener('popstate', sync);
+    return () => { removeEventListener('hashchange', sync); removeEventListener('popstate', sync); };
   }, []);
 
-  const go = useCallback((next: AppState, replace = false) => {
-    if (replace) history.replaceState(null, '', serializeState(next));
-    else { history.pushState(null, '', serializeState(next)); window.scrollTo(0, 0); }
-    setState(next);
-  }, []);
-  const navigate = (patch: Partial<AppState>) => go({ ...state, ...patch });
-  const updateProfile = useCallback((profile: Profile) => go({ ...state, profile }, true), [go, state]);
+  const byArea = useMemo(() => new Map(catalog?.items.map(area => [area.code, area])), [catalog]);
+  const marketByCode = useMemo(() => new Map<string, MarketArea>(market?.items.map(item => [item.area_code, item])), [market]);
+  const city = useMemo(() => Object.fromEntries(CONCERNS.map(metric => [metric,
+    [...marketByCode.values()].flatMap(row => {
+      const value = metricValue(metric, row, quarter);
+      return value == null ? [] : [value];
+    }),
+  ])) as Record<Concern, number[]>, [marketByCode, quarter]);
+  const picks = route.picks.filter(code => byArea.has(code));
+  const selected = picks.map(code => byArea.get(code)!);
+  const reportArea = byArea.get(route.code);
+  let view = route.view;
+  if (view === 'compare' && picks.length < 2) view = 'pick';
+  if ((view === 'pick' || view === 'compare') && !route.concerns.length) view = 'concerns';
 
-  const quarter = config?.quarters[0] ?? FALLBACK_QUARTER;
-  const areaByCode = useMemo(() => new Map(areas.map(area => [area.code, area])), [areas]);
-  const districtByCode = useMemo(() => new Map(areas.map(area => [area.code, area.district])), [areas]);
-  const districts = useMemo(() => [...new Set(areas.map(area => area.district))].sort((a, b) => a.localeCompare(b, 'ko')), [areas]);
-  const marketByCode = useMemo(() => new Map<string, MarketArea>((market?.items ?? []).map(item => [item.area_code, item])), [market]);
-  const screening = useMemo(() => screenAreas(market?.items ?? [], state.profile, districtByCode), [market, state.profile, districtByCode]);
-
-  const togglePick = (code: string) => {
-    try { setNotice(''); go({ ...state, picks: toggleCandidate(state.picks, code) }, true); }
-    catch (err) { setNotice((err as Error).message); }
-  };
-  const openReport = (code: string) => {
-    if (state.view === 'results' || state.view === 'compare') setReturnView(state.view);
-    navigate({ view: 'report', area: code });
-  };
-  const editProfile = (step: DiagnoseStep) => navigate({ view: 'diagnose', step });
-
-  if (!config) {
-    return <main className="startup">
-      <h1>카페 상권 길잡이</h1>
-      {error ? <><p role="alert">서버에 연결하지 못했어요: {error}</p><button onClick={() => setLoadVersion(v => v + 1)}>다시 연결</button></>
-        : <p className="loading" role="status"><span className="dot-loader" aria-hidden="true"><i /><i /><i /></span>상권 자료를 불러오고 있어요.</p>}
-    </main>;
+  function go(changes: Partial<Route>, replace = false) {
+    const next = { ...route, picks, ...changes };
+    const params = new URLSearchParams({ v: next.view });
+    if (next.concerns.length) params.set('c', next.concerns.join(','));
+    if (next.picks.length) params.set('pick', next.picks.join(','));
+    if (next.view === 'report') {
+      params.set('area', next.code);
+      params.set('section', next.section);
+    }
+    if (replace) history.replaceState(null, '', `#${params}`);
+    else {
+      history.pushState(null, '', `#${params}`);
+      window.scrollTo(0, 0);
+    }
+    setRoute(next);
+    setNotice('');
   }
 
-  const isDemo = config.data_mode === 'demo';
-  const reportArea = areaByCode.get(state.area);
-  const showProfile = state.profile.concerns.length > 0 && (state.view === 'results' || state.view === 'compare' || state.view === 'report');
-  const marketLoading = !market && !error;
+  function toggle(code: string) {
+    try {
+      const next = toggleCandidate(picks, code);
+      go({ picks: next, view: view === 'compare' && next.length < 2 ? 'pick' : view }, true);
+    } catch (err) { setNotice((err as Error).message); }
+  }
+
+  if (!catalog) return <main className="startup">
+    <h1>카페 상권 비교</h1>
+    {error ? <><p role="alert">{error}</p><button className="primary" onClick={() => { setError(''); setAttempt(n => n + 1); }}>다시 시도</button></>
+      : <p role="status" className="loading">서울 상권 자료를 불러오고 있어요.</p>}
+  </main>;
 
   return <>
-    <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>본문으로 이동</a>
-    <header className="topbar">
-      <div className="topbar-inner">
-        <button className="brand" onClick={() => navigate({ view: 'start' })}><AnalysisIcon name="pin" /> 카페 상권 길잡이 <small>DATA TADA</small></button>
-        <span className="topbar-meta">{isDemo ? '개발용 가상 자료' : `서울시 상권 통계 · ${quarterLabel(quarter)}`}</span>
-        {state.picks.length > 0 && state.view !== 'compare' && <button className="basket-button" onClick={() => navigate({ view: 'compare' })}>
-          비교함 <b>{state.picks.length}</b></button>}
-      </div>
-      {showProfile && <div className="topbar-inner"><ProfileBar profile={state.profile} region={regionLabel(state.profile, code => districtByCode.get(code))} onEdit={editProfile} /></div>}
-    </header>
-
-    <main id="main" className={`page page-${state.view}`} tabIndex={-1}>
-      {error && <div role="alert" className="notice alert">{error} <button onClick={() => setLoadVersion(v => v + 1)}>다시 시도</button></div>}
-      {notice && <div role="alert" className="notice alert toast">{notice} <button className="link" onClick={() => setNotice('')}>닫기</button></div>}
-      {state.view === 'start' && <Start areas={areas} quarter={quarter}
-        onStart={() => navigate({ view: 'diagnose', step: 'concerns' })} onOpenArea={code => navigate({ view: 'report', area: code })} />}
-      {state.view === 'diagnose' && <Diagnose step={state.step} profile={state.profile} districts={districts} areas={areas} byCode={screening.byCode}
-        onChange={updateProfile} onStep={step => navigate({ step })} onFinish={() => navigate({ view: 'results' })}
-        onExit={() => navigate({ view: 'start' })} />}
-      {state.view === 'results' && (marketLoading ? <p role="status" className="panel">서울 상권 데이터를 비교하고 있어요.</p>
-        : !state.profile.concerns.length ? <div className="panel empty"><h2>먼저 고민을 알려주세요</h2>
-          <button className="primary" onClick={() => navigate({ view: 'diagnose', step: 'concerns', profile: DEFAULT_PROFILE })}>고민 고르기</button></div>
-        : <Results ranked={screening.ranked} poolSize={screening.poolSize} excludedCount={screening.excludedCount}
-          profile={state.profile} areaByCode={areaByCode} quarter={quarter} picks={state.picks} isDemo={isDemo}
-          onTogglePick={togglePick} onOpen={openReport} onEdit={editProfile} onProfile={updateProfile}
-          onCompare={codes => navigate({ view: 'compare', picks: codes })} />)}
-      {state.view === 'compare' && (marketLoading ? <p role="status" className="panel">서울 상권 데이터를 비교하고 있어요.</p>
-        : <Compare codes={state.picks} byCode={screening.byCode} areaByCode={areaByCode} marketByCode={marketByCode}
-          profile={state.profile} quarter={quarter} config={config} onOpen={openReport}
-          onRemove={code => togglePick(code)} onBack={() => navigate({ view: state.profile.concerns.length ? 'results' : 'start' })} />)}
-      {state.view === 'report' && (reportArea
-        ? <Report key={reportArea.code} area={reportArea} result={screening.byCode.get(reportArea.code)} market={marketByCode.get(reportArea.code)}
-          profile={state.profile} quarter={quarter} config={config} picked={state.picks.includes(reportArea.code)}
-          onTogglePick={() => togglePick(reportArea.code)}
-          onBack={() => navigate({ view: state.profile.concerns.length ? returnView : 'start' })}
-          backLabel={!state.profile.concerns.length ? '처음으로' : returnView === 'compare' ? '후보 비교로' : '맞춤 후보로'} />
-        : <div className="panel empty"><h2>상권을 찾을 수 없어요</h2><button onClick={() => navigate({ view: 'start' })}>처음으로</button></div>)}
+    <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>본문으로</a>
+    <header className="topbar"><div className="topbar-inner">
+      <button className="brand" onClick={() => go({ view: 'start' })}><AnalysisIcon name="pin" />카페 상권 비교 <small>DATA TADA</small></button>
+      <span className="topbar-meta">{catalog.config.data_mode === 'demo' ? '개발용 가상 자료' : `${quarterLabel(quarter)} 서울시 상권 통계`}</span>
+      {picks.length >= 2 && route.concerns.length > 0 && view !== 'compare' && <button className="basket-button" onClick={() => go({ view: 'compare' })}>비교 결과 <b>{picks.length}</b></button>}
+    </div></header>
+    <main id="main" className="page" tabIndex={-1}>
+      {notice && <div className="notice toast" role="alert">{notice}<button className="link" onClick={() => setNotice('')}>닫기</button></div>}
+      {marketError && view !== 'start' && view !== 'concerns' && <p className="notice alert" role="alert">서울 분포와 점포 부가 자료를 불러오지 못했어요.
+        <button onClick={() => { setMarketError(''); setMarketAttempt(n => n + 1); }}>다시 시도</button></p>}
+      {view === 'start' && <Start quarter={quarter} count={byArea.size} onStart={() => go({ view: 'concerns' })} />}
+      {view === 'concerns' && <Concerns values={route.concerns} onChange={values => go({ concerns: values, view: 'concerns' }, true)}
+        onBack={() => go({ view: 'start' })} onNext={() => go({ view: 'pick' })} />}
+      {view === 'pick' && <CandidatePicker areas={byArea} market={marketByCode} picks={picks} onToggle={toggle}
+        onBack={() => go({ view: 'concerns' })} onNext={() => go({ view: 'compare' })} />}
+      {view === 'compare' && <CafeComparison key={route.concerns.join(',')} areas={selected} concerns={route.concerns} market={marketByCode}
+        city={city} quarter={quarter} onPick={() => go({ view: 'pick' })} onConcerns={() => go({ view: 'concerns' })} onRemove={toggle}
+        onReport={(code, section) => go({ view: 'report', code, section })} />}
+      {view === 'report' && (reportArea
+        ? <CafeReport key={reportArea.code} area={reportArea} areas={selected} openSection={route.section} concerns={route.concerns}
+            quarter={quarter} market={marketByCode.get(reportArea.code)} city={city}
+            onBack={() => go({ view: picks.length >= 2 ? 'compare' : 'pick' })}
+            onSwitch={code => go({ code }, true)} onSection={section => go({ section }, true)} />
+        : <div className="panel empty"><h2>상권을 찾을 수 없어요</h2><button onClick={() => go({ view: 'pick' })}>후보 고르기</button></div>)}
     </main>
-    <footer className="site-footer">상권 평균과 예측은 개별 가게의 매출이나 창업 성공을 보장하지 않아요. 실제 결정 전에는 현장 확인과 전문가 상담이 필요해요.
-      {isDemo && ' 지금은 개발용 가상 자료로 표시하고 있어요.'}</footer>
+    <footer className="site-footer">서울시 상권분석서비스 {quarterLabel(quarter)} 통계, 팀 기준 매출 예측, 수집한 공개 임대 광고와 카페 자료</footer>
   </>;
 }
