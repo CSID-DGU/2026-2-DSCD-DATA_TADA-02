@@ -1,5 +1,5 @@
 import { PYEONG_M2 } from './concerns.mjs';
-import type { Metrics, Observation, Rental } from './types';
+import type { Detail, Metrics, Observation, Rental } from './types';
 
 export const METRICS = {
   sales: { label: '매출', title: '매출이 충분히 나올까?', description: '카페 한 곳이 한 달에 버는 평균 매출을 봐요.', unit: '만 원', basis: '카페 한 곳 월평균 매출', lowerIsBetter: false },
@@ -36,6 +36,34 @@ export function metricValue(metric: Concern, row: Metrics | Observation | null |
   return row.store_count > 0 && row.transaction_count != null
     ? row.transaction_count / row.store_count / daysInQuarter(quarter)
     : null;
+}
+
+export function salesTimeline({ meta, observations, forecast }: Pick<Detail, 'meta' | 'observations' | 'forecast'>) {
+  const { quarter } = meta;
+  const history = observations.filter(item => item.quarter <= quarter)
+    .map(item => ({ quarter: item.quarter, observed: metricValue('sales', item, item.quarter) }))
+    .sort((first, second) => first.quarter.localeCompare(second.quarter));
+  const latestObserved = history.filter(point => point.observed != null).at(-1);
+  const recentStart = offsetQuarter(quarter, -7);
+  const showFullHistory = latestObserved != null && latestObserved.quarter < recentStart;
+  const displayed = showFullHistory ? history : history.filter(point => point.quarter >= offsetQuarter(quarter, -11));
+
+  const nextQuarters = new Set([offsetQuarter(quarter, 1), offsetQuarter(quarter, 2)]);
+  const predictions = latestObserved ? (forecast?.points ?? [])
+    .filter(point => nextQuarters.has(point.quarter) && point.average_sales_krw != null)
+    .sort((first, second) => first.quarter.localeCompare(second.quarter)) : [];
+  const forecastByQuarter = new Map(predictions.map(point => [point.quarter, point.average_sales_krw! / 30_000]));
+  const points = displayed.map(point => ({
+    ...point,
+    forecast: predictions.length && point.quarter === quarter ? point.observed : null,
+  }));
+  for (const forecastQuarter of nextQuarters) {
+    if (predictions.length && forecastQuarter <= predictions[predictions.length - 1].quarter) {
+      points.push({ quarter: forecastQuarter, observed: null, forecast: forecastByQuarter.get(forecastQuarter) ?? null });
+    }
+  }
+
+  return { points, latestObserved, showFullHistory, forecastQuarters: predictions.map(point => point.quarter) };
 }
 
 export function cityPosition(value: number | null, values: number[], lowerIsBetter = false) {

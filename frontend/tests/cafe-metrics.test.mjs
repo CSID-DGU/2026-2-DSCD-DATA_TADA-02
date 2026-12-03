@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityPosition, metricValue, offsetQuarter, rentSummary } from '../src/cafeMetrics.ts';
+import { cityPosition, metricValue, offsetQuarter, rentSummary, salesTimeline } from '../src/cafeMetrics.ts';
 
 test('comparison converts quarterly sales and payments to monthly and daily per-store values', () => {
   const observation = { average_sales_krw: 9_000_000, transaction_count: 1_820, store_count: 2 };
@@ -28,4 +28,33 @@ test('rent uses per-ad rates, excludes known unit errors, and preserves valid ze
   assert.equal(summary.averageDeposit, 6_000_000);
   assert.equal(summary.averageTenPyeong, 25_000 * 33.05785);
   assert.equal(summary.medianTenPyeong, null);
+});
+
+test('sales timeline hides forecasts without actuals and expands history when the last actual is older than two years', () => {
+  const quarter = '2026Q2';
+  const observed = (quarter, average_sales_krw) => ({ quarter, average_sales_krw });
+  const history = [observed('2021Q2', 3_000_000), observed('2024Q2', 6_000_000), observed(quarter, null)];
+  const forecast = { points: [observed('2026Q3', 9_000_000), observed('2026Q4', 12_000_000)] };
+  const makeTimeline = (observations, projection = forecast) => salesTimeline({ meta: { quarter }, observations, forecast: projection });
+
+  const noActuals = makeTimeline(history.map(({ quarter }) => observed(quarter, null)));
+  assert.equal(noActuals.latestObserved, undefined);
+  assert.deepEqual(noActuals.forecastQuarters, []);
+
+  const olderActuals = makeTimeline(history);
+  assert.equal(olderActuals.showFullHistory, true);
+  assert.equal(olderActuals.points[0].quarter, '2021Q2');
+  assert.equal(olderActuals.latestObserved.quarter, '2024Q2');
+  assert.equal(olderActuals.points.find(point => point.quarter === quarter).forecast, null);
+  assert.deepEqual(olderActuals.forecastQuarters, ['2026Q3', '2026Q4']);
+
+  const atTwoYearBoundary = makeTimeline([...history, observed('2024Q3', 0)]);
+  assert.equal(atTwoYearBoundary.showFullHistory, false);
+  assert.equal(atTwoYearBoundary.latestObserved.observed, 0);
+  assert.equal(atTwoYearBoundary.points.some(point => point.quarter === '2021Q2'), false);
+
+  const currentActuals = makeTimeline([observed(quarter, 9_000_000)], {
+    points: [observed('2026Q3', null), observed('2026Q4', 12_000_000)],
+  });
+  assert.deepEqual(currentActuals.points.map(point => point.forecast), [300, null, 400]);
 });

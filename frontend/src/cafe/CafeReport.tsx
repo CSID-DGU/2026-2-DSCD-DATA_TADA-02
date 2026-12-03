@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import {
-  CONCERNS, METRICS, cityPosition, daysInQuarter, measure, metricValue, money, offsetQuarter, percent, percentChange, quarterLabel,
+  CONCERNS, METRICS, cityPosition, daysInQuarter, measure, metricValue, money, offsetQuarter, percent, percentChange, quarterLabel, salesTimeline,
   type Concern,
 } from '../cafeMetrics';
 import type { Area, Bin, Detail, MarketArea } from '../types';
@@ -67,14 +67,7 @@ function Demand({ detail }: { detail: Detail }) {
 function Sales({ detail, city }: { detail: Detail; city: number[] }) {
   const current = detail.current;
   const quarter = detail.meta.quarter;
-  const observed = detail.observations.slice(-12).map(item => ({
-    quarter: item.quarter, observed: metricValue('sales', item, item.quarter), forecast: null as number | null,
-  }));
-  const forecast = detail.forecast?.points.slice(0, 2) ?? [];
-  if (forecast.length && observed.at(-1)?.quarter === quarter) observed.at(-1)!.forecast = observed.at(-1)!.observed;
-  const points = [...observed, ...forecast.map(point => ({
-    quarter: point.quarter, observed: null, forecast: point.average_sales_krw == null ? null : point.average_sales_krw / 30_000,
-  }))];
+  const { points, latestObserved, showFullHistory, forecastQuarters } = salesTimeline(detail);
   return <>
     <Stats items={[
       ['카페 한 곳 월평균 매출', measure(metricValue('sales', current, quarter), '만 원'), `전년 동분기 대비 ${percent(current?.average_sales_yoy_pct)}`],
@@ -82,13 +75,17 @@ function Sales({ detail, city }: { detail: Detail; city: number[] }) {
       ['건당 평균 결제액', measure(current?.average_payment_krw, '원')],
       ['서울 내 매출 위치', cityPosition(metricValue('sales', current, quarter), city)],
     ]} />
-    <h3>월평균 매출 추이와 다음 두 분기 전망</h3>
-    <Timeline points={points} units={{ main: '만 원' }} label="카페 한 곳 월평균 매출과 예측"
-      series={[{ key: 'observed', label: '실제 매출', color: '#3182F6' },
-        ...(forecast.length ? [{ key: 'forecast', label: '예측 매출', color: '#8B5CF6', dashed: true }] : [])]} />
-    <p className="notice">{forecast.length
-      ? `${quarterLabel(quarter)}까지의 실제 자료를 바탕으로 ${forecast.map(point => quarterLabel(point.quarter)).join(', ')} 매출을 추정했어요. 새 관측 자료가 공개되면 예측을 다시 계산할 수 있으며, 실제 매출은 예측과 다를 수 있어요.`
-      : '이 상권과 기준 분기에 제공되는 매출 예측이 없어요.'}</p>
+    <h3>{forecastQuarters.length ? '월평균 매출 추이와 전망' : '월평균 매출 추이'}</h3>
+    {latestObserved ? <>
+      {showFullHistory && <p className="muted small">최근 2년 동안 실제 매출 관측값이 없어 전체 관측 기간을 표시했어요. 마지막 관측은 {quarterLabel(latestObserved.quarter)}예요.</p>}
+      <Timeline points={points} units={{ main: '만 원' }}
+        label={forecastQuarters.length ? '카페 한 곳 월평균 매출과 예측' : '카페 한 곳 월평균 매출'}
+        series={[{ key: 'observed', label: '실제 매출', color: '#3182F6' },
+          ...(forecastQuarters.length ? [{ key: 'forecast', label: '예측 매출', color: '#8B5CF6', dashed: true }] : [])]} />
+      <p className="notice">{forecastQuarters.length
+        ? `${forecastQuarters.map(quarterLabel).join(', ')}의 점선은 모델 예측이에요. 실제 매출은 예측과 다를 수 있어요.`
+        : '이 상권과 기준 분기에 제공되는 매출 예측이 없어요.'}</p>
+    </> : <p className="notice">전체 기간에 공개된 실제 매출 관측값이 없어 매출 추이와 예측을 표시할 수 없어요.</p>}
   </>;
 }
 
