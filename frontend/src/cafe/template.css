@@ -652,7 +652,7 @@ button[aria-pressed=true]:not(.chip,.concern-card,.rental-name,.link) {
   color: var(--grey-800);
 }
 
-.chip:hover:not(:disabled) {
+.chip:hover:not(:disabled, [aria-pressed=true]) {
   background: var(--grey-50);
 }
 
@@ -1269,49 +1269,10 @@ button[aria-pressed=true]:not(.chip,.concern-card,.rental-name,.link) {
   fill: var(--grey-200);
 }
 
-.gu.on {
-  fill: var(--blue-50);
-  cursor: default;
-}
 
 .gu-label {
   fill: var(--grey-600);
   font-weight: 600;
-}
-
-.spot {
-  fill: #8b95a1;
-  fill-opacity: .7;
-  cursor: pointer;
-}
-
-.spot:hover {
-  fill: var(--blue-500);
-  fill-opacity: 1;
-}
-
-.spot.thin {
-  fill: #fff;
-  stroke: #b0b8c1;
-  stroke-width: .6;
-  fill-opacity: 1;
-}
-
-.spot-picked {
-  cursor: pointer;
-}
-
-.spot-picked circle {
-  fill: var(--blue-500);
-  stroke: #fff;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-.spot-picked text {
-  fill: #fff;
-  font-weight: 700;
-  pointer-events: none;
 }
 
 .pick-legend {
@@ -1324,18 +1285,15 @@ button[aria-pressed=true]:not(.chip,.concern-card,.rental-name,.link) {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #8b95a1;
+  background: #d3e5fa;
+  box-shadow: inset 0 0 0 1px #3776b7;
   margin-right: 6px;
   vertical-align: -1px;
 }
 
-.pick-legend .dot.thin {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px #b0b8c1;
-}
-
 .pick-legend .dot.on {
   background: var(--blue-500);
+  box-shadow: none;
 }
 
 .order-note {
@@ -1621,7 +1579,8 @@ th.active-col .sort-btn b {
   margin-bottom: 8px;
 }
 
-.district-list-head input {
+.district-list-head input,
+.district-list-head select {
   min-height: 40px;
   font-size: 14px;
 }
@@ -1742,16 +1701,17 @@ th.active-col .sort-btn b {
 }
 
 .pick-main .picked-list li {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   background: var(--blue-50);
 }
 
-.pick-main .picked-list li.empty {
-  background: #fff;
-  border: 1.5px dashed var(--grey-300);
-}
-
-.pick-main .picked-list li.empty b {
-  background: var(--grey-300);
+.picked-hint {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--grey-300);
+  border-radius: 14px;
+  color: var(--grey-700);
+  font-size: 14px;
 }
 
 .start-caution {
@@ -1866,54 +1826,13 @@ th.active-col .sort-btn b {
   fill: #e1e7ef;
 }
 
-.pick-map .gu.off {
-  fill: #f3f5f8;
-}
 
-.pick-map .gu.off:hover {
-  fill: #e8ecf1;
-}
 
-.pick-map .gu.on {
-  fill: #e3efff;
-  stroke: #9cc4ff;
-  stroke-width: 1.6;
-}
 
 .pick-map .gu.preview {
   fill: #bed9ff;
   stroke: var(--blue-500);
   stroke-width: 2;
-}
-
-.pick-map .spot {
-  fill: #6b7684;
-  fill-opacity: .75;
-  stroke: #fff;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  transition: fill .12s var(--ease),fill-opacity .12s var(--ease);
-}
-
-.pick-map .spot:hover {
-  fill: var(--blue-500);
-  fill-opacity: 1;
-}
-
-.pick-map .spot.thin {
-  fill: #fff;
-  stroke: #b0b8c1;
-  stroke-width: 1;
-}
-
-.pick-map .spot-picked .halo {
-  fill: var(--blue-500);
-  fill-opacity: .18;
-  stroke: none;
-}
-
-.pick-map .spot-picked circle:not(.halo) {
-  filter: drop-shadow(0 1px 2px rgba(0,27,55,.25));
 }
 
 .pick-map .pick-legend {
@@ -1937,42 +1856,6 @@ th.active-col .sort-btn b {
 
 .pick-map .gu-label.preview {
   fill: var(--blue-600);
-}
-
-.dong-bubble {
-  cursor: pointer;
-}
-
-.dong-bubble circle {
-  fill: var(--blue-500);
-  fill-opacity: .82;
-  stroke: #fff;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-  filter: drop-shadow(0 2px 4px rgba(0,27,55,.18));
-  transition: fill-opacity .12s var(--ease);
-}
-
-.dong-bubble:hover circle {
-  fill-opacity: 1;
-}
-
-.dong-bubble text {
-  fill: #fff;
-  pointer-events: none;
-}
-
-.dong-bubble .dong-name {
-  font-weight: 700;
-}
-
-.dong-bubble .dong-count {
-  fill-opacity: .9;
-}
-
-.dong-bubble.empty circle {
-  fill: #b0b8c1;
-  fill-opacity: .7;
 }
 
 .pick-map .crumb {
@@ -2200,42 +2083,9 @@ th.active-col .sort-btn b {
   font-size: 13px;
 }
 
-.dong-bubble,
-.spot-picked {
-  cursor: pointer;
-}
-
-.dong-bubble circle {
-  fill: #fff;
-  stroke: var(--blue-500);
-}
-
-.dong-bubble:hover circle {
-  fill: var(--blue-50);
-}
-
-.dong-count {
-  fill: var(--blue-600);
-  font-weight: 700;
-  font-size: 10px;
-}
-
-.dong-name {
-  fill: var(--grey-800);
-  stroke: #fff;
-  paint-order: stroke;
-  stroke-width: 2.5;
-  font-size: 9px;
-  font-weight: 600;
-}
-
 .pick-map .map-hint {
   padding-inline: 14px;
   min-height: 38px;
-}
-
-.pick-main .picked-list li:not(.empty) {
-  grid-template-columns: 26px minmax(0, 1fr) auto;
 }
 
 .cafe-demographic {
@@ -2297,4 +2147,66 @@ th.active-col .sort-btn b {
     grid-column: 2;
     justify-self: start;
   }
+}
+
+.candidate-street-frame {
+  position: relative;
+  height: clamp(350px, 52vw, 535px);
+  background: var(--grey-50);
+}
+
+.candidate-street-map,
+.candidate-boundaries {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.candidate-street-map[aria-hidden=true] {
+  visibility: hidden;
+}
+
+.candidate-boundary {
+  fill: #d3e5fa;
+  stroke: #3776b7;
+  stroke-width: 1.1px;
+  cursor: pointer;
+}
+
+.candidate-boundary.selected {
+  fill: #91bdff;
+  stroke: #1552a6;
+  stroke-width: 2px;
+}
+
+.candidate-boundary.active {
+  fill: #b3e3d8;
+  stroke: #087168;
+  stroke-width: 2px;
+}
+
+.candidate-map-status {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--grey-700);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.candidate-street-map .maplibregl-popup {
+  pointer-events: none;
+}
+
+.candidate-street-map .maplibregl-popup-content {
+  color: var(--grey-900);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
 }
