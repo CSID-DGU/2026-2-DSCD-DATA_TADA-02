@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityPosition, metricValue, offsetQuarter, rentSummary, salesTimeline } from '../src/cafeMetrics.ts';
+import { cityPosition, forecastStoreCounts, metricValue, offsetQuarter, rentSummary, salesTimeline } from '../src/cafeMetrics.ts';
 
 test('comparison converts quarterly sales and payments to monthly and daily per-store values', () => {
   const observation = { average_sales_krw: 9_000_000, transaction_count: 1_820, store_count: 2 };
@@ -66,4 +66,18 @@ test('sales timeline hides forecasts without actuals and expands history when th
   assert.equal(totalOnly.hasAverageForecast, false);
   assert.equal(totalOnly.hasTotalForecast, true);
   assert.deepEqual(totalOnly.points.map(point => point.forecastTotal), [5, 6]);
+});
+
+test('store forecast restores the count from the matching year or the live sales ratio', () => {
+  const detail = {
+    meta: { quarter: '2026Q2', data_mode: 'supabase' },
+    observations: [{ quarter: '2025Q3', store_count: 80 }],
+    forecast: { points: [
+      { quarter: '2026Q3', stores_yoy_pct: 25, total_sales_krw: null, average_sales_krw: null },
+      { quarter: '2026Q4', stores_yoy_pct: null, total_sales_krw: 210_000_000, average_sales_krw: 3_000_000 },
+      { quarter: '2027Q1', stores_yoy_pct: 5, total_sales_krw: 250_000_000, average_sales_krw: 5_000_000 },
+    ] },
+  };
+  assert.deepEqual([...forecastStoreCounts(detail)], [['2026Q3', 100], ['2026Q4', 70]]);
+  assert.deepEqual([...forecastStoreCounts({ ...detail, meta: { ...detail.meta, data_mode: 'demo' } })], [['2026Q3', 100]]);
 });

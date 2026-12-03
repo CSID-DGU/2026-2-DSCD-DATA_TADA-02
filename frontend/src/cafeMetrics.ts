@@ -77,6 +77,24 @@ export function salesTimeline({ meta, observations, forecast }: Pick<Detail, 'me
   return { points, latestObserved, showFullHistory, forecastQuarters, hasAverageForecast, hasTotalForecast };
 }
 
+export function forecastStoreCounts({ meta, observations, forecast }: Pick<Detail, 'meta' | 'observations' | 'forecast'>) {
+  const priorCounts = new Map(observations.filter(row => row.quarter <= meta.quarter).map(row => [row.quarter, row.store_count]));
+  return new Map([offsetQuarter(meta.quarter, 1), offsetQuarter(meta.quarter, 2)].flatMap(quarter => {
+    const point = forecast?.points.find(item => item.quarter === quarter);
+    if (!point) return [];
+    const prior = priorCounts.get(offsetQuarter(quarter, -4));
+    if (prior != null && prior > 0 && point.stores_yoy_pct != null) {
+      const estimate = prior * (1 + point.stores_yoy_pct / 100);
+      if (Number.isFinite(estimate) && estimate >= 0) return [[quarter, estimate] as const];
+    }
+    // Live per-cafe sales comes from total forecast sales divided by forecast store count.
+    if (meta.data_mode === 'supabase' && point.total_sales_krw != null && point.average_sales_krw != null && point.average_sales_krw > 0) {
+      return [[quarter, point.total_sales_krw / point.average_sales_krw] as const];
+    }
+    return [];
+  }));
+}
+
 export function cityPosition(value: number | null, values: number[], lowerIsBetter = false) {
   if (value == null || !values.length) return MISSING;
   const ahead = values.filter(candidate => lowerIsBetter ? candidate < value : candidate > value).length;

@@ -101,9 +101,9 @@ function Competition({ detail, market, city }: { detail: Detail; market: MarketA
       ['프랜차이즈', measure(market?.franchise_store_count, '곳'), franchise == null ? undefined : `전체 카페의 ${measure(franchise, '%')}`],
     ]} />
     <h3>카페 수와 상권 전체 매출 추이</h3>
-    {detail.observations.length ? <div className="cafe-competition-chart"><CompetitionChart detail={detail} showSalesForecast /></div>
+    {detail.observations.length ? <div className="cafe-competition-chart"><CompetitionChart detail={detail} showForecast /></div>
       : <p className="notice">표시할 분기 자료가 없어요.</p>}
-    <p className="report-data-note">카페 수는 분기별 관측값이에요. 개업과 폐업 건수는 참고용으로 제공해요.</p>
+    <p className="report-data-note">개업과 폐업 건수는 참고용으로 제공해요.</p>
   </>;
 }
 
