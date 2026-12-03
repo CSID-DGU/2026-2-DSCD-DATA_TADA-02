@@ -1939,6 +1939,10 @@ th.active-col .sort-btn b {
   font-weight: 600;
 }
 
+.trend-axis-note {
+  margin: 4px 0 0;
+}
+
 .recent-trend {
   margin-top: 12px;
 }

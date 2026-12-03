@@ -5,20 +5,41 @@ import { cityPosition, measure, round } from '../cafeMetrics';
 export type Series = { key: string; label: string; color: string; dashed?: boolean; axis?: string };
 export type Point = { quarter: string } & Record<string, string | number | null>;
 
-export function Timeline({ points, series, units, label }: {
-  points: Point[]; series: Series[]; units: Record<string, string>; label: string;
+export function Timeline({ points, series, units, label, compressScale = false }: {
+  points: Point[]; series: Series[]; units: Record<string, string>; label: string; compressScale?: boolean;
 }) {
   if (!series.some(item => points.some(point => typeof point[item.key] === 'number'))) {
     return <p className="notice">표시할 분기 자료가 없어요.</p>;
   }
   const axes = Object.keys(units);
+  const values = compressScale ? points.flatMap(point => series.flatMap(({ key }) => {
+    const value = point[key];
+    return typeof value === 'number' && Number.isFinite(value) ? [value] : [];
+  })) : [];
+  const observedMin = Math.min(...values);
+  const observedMax = Math.max(...values);
+  const padding = Math.max(.1, observedMax * .05);
+  const domain: [number, number] = observedMin === observedMax
+    ? [Math.max(0, observedMin - padding), observedMax + padding]
+    : [observedMin, observedMax];
+  // Space ticks evenly on the symmetric-log axis while labeling them in actual units.
+  let ticks: number[] | undefined;
+  if (values.length) {
+    const start = Math.log1p(observedMin);
+    const span = Math.log1p(observedMax) - start;
+    const evenlySpaced = Array.from({ length: 5 }, (_, index) => Math.expm1(start + span * index / 4));
+    ticks = evenlySpaced.filter((value, index) => !evenlySpaced.slice(0, index).some(other => round(other) === round(value)));
+    ticks = ticks.map(value => Math.max(domain[0], Math.min(domain[1], value)));
+  }
   return <div className="recent-trend" role="group" aria-label={label}>
     <ResponsiveContainer width="100%" height={290} minWidth={0}>
       <LineChart data={points} margin={{ top: 16, right: 8, bottom: 5, left: 8 }}>
         <CartesianGrid vertical={false} stroke="#E5E8EB" />
         <XAxis dataKey="quarter" fontSize={12} tickLine={false} tickFormatter={value => value.replace(/^20/, '')} />
         {axes.map((axis, index) => <YAxis key={axis} yAxisId={axis} orientation={index === 0 ? 'left' : 'right'}
-          width={52} fontSize={11} axisLine={false} tickLine={false} tickFormatter={round} />)}
+          width={compressScale ? 70 : 52} fontSize={11} axisLine={false} tickLine={false} tickFormatter={round}
+          scale={compressScale ? 'symlog' : undefined} domain={values.length ? domain : undefined} ticks={ticks}
+          padding={compressScale ? { top: 7, bottom: 7 } : undefined} allowDataOverflow={compressScale} />)}
         <Tooltip formatter={(value, name) => {
           const item = series.find(candidate => candidate.label === name);
           return measure(typeof value === 'number' ? value : null, units[item?.axis ?? axes[0]]);

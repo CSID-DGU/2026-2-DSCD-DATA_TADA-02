@@ -127,7 +127,8 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
       <p className="muted small">최근 4개 분기 {METRICS[metric].basis} ({METRICS[metric].unit})</p>
       <MetricButtons value={metric} onChange={chooseMetric} label="추세 고민 고르기" />
       {result?.data && <Timeline points={points} series={rows.map(({ area, color }) => ({ key: area.code, label: area.name, color }))}
-        label="최근 4분기 후보 추세" units={{ main: METRICS[metric].unit }} />}
+        label="최근 4분기 후보 실제 값 추세" units={{ main: METRICS[metric].unit }} compressScale />}
+      {result?.data && <p className="muted small trend-axis-note">세로축은 큰 값 사이의 간격을 줄여 작은 상권의 움직임도 보이게 했어요. 눈금은 실제 값이에요.</p>}
       {!result && <p className="notice" role="status">최근 분기 자료를 불러오고 있어요.</p>}
       {result?.error && <p className="notice alert" role="alert">{result.error} <button onClick={() => setAttempt(value => value + 1)}>다시 시도</button></p>}
     </section>
