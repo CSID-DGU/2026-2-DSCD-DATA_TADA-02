@@ -1,4 +1,5 @@
 import math
+from statistics import median
 
 import pytest
 
@@ -109,6 +110,36 @@ def test_report_comparison_history_transaction_change_and_total_forecast(client)
     overview = client.post('/api/v1/explanations', json={"scope": "comparison", "section": "competition", "area_codes": CODES[:1]}).json()
     assert f'{CODES[0]}.transactions_yoy_pct' in overview['evidence']['facts']
     assert f'{CODES[0]}.observations' in overview['evidence']['facts']
+
+
+def test_market_overview_matches_comparison_and_derives_screening_fields(client, monkeypatch):
+    response = client.get('/api/v1/market/overview')
+    assert response.status_code == 200
+    body = response.json()
+    assert sorted(i['area_code'] for i in body['items']) == sorted(CODES)
+    compared = {i['area']['code']: i for i in client.post('/api/v1/comparisons', json={"area_codes": CODES}).json()['items']}
+    for item in body['items']:
+        assert item['average_sales_krw'] == compared[item['area_code']]['metrics']['average_sales_krw']
+        assert item['closed_store_count'] is None and item['worker_count'] is None
+        assert len(item['transaction_shares']['age']) == 6 and len(item['transaction_shares']['weekday']) == 7
+        assert 'annual_outlook' in item
+    item = next(i for i in body['items'] if i['area_code'] == CODES[0])
+    rentals = [r for r in compared[CODES[0]]['rentals'] if r['area_m2'] and r['monthly_rent_krw'] is not None]
+    assert item['rent_sample_count'] == len(rentals)
+    assert math.isclose(item['rent_per_m2_krw'], median(r['monthly_rent_krw'] / r['area_m2'] for r in rentals))
+    detail = client.get(f'/api/v1/areas/{CODES[0]}/analysis').json()
+    rows = {r['quarter']: r for r in detail['observations']}
+    rates = [(p['average_sales_krw'] / rows['2025' + p['quarter'][4:]]['average_sales_krw'] - 1) * 100 for p in detail['forecast']['points']]
+    assert math.isclose(item['forecast_average_sales_change_pct'], sum(rates) / len(rates))
+
+    db = client.app.state.db
+    snapshots = db.snapshots(CODES, "2026Q2")
+    extras = {"opened_store_count": 3, "closed_store_count": 2, "franchise_store_count": 10, "worker_count": 5000, "resident_count": 900}
+    monkeypatch.setattr(db, "snapshots", lambda *_: {code: {**s, "extras": extras} for code, s in snapshots.items()})
+    assert client.get('/api/v1/market/overview').json()['items'][0]['closed_store_count'] is None
+    client.app.state.analysis._market.clear()
+    item = client.get('/api/v1/market/overview').json()['items'][0]
+    assert {key: item[key] for key in extras} == extras
 
 
 def test_report_rent_evidence_uses_selected_area_and_floor(client):

@@ -38,10 +38,10 @@ flowchart LR
 ## 해설 생성과 캐시
 
 - `POST /api/v1/explanations`는 분석 자료에서 선택 화면에 필요한 근거를 만들고, LLM이 활성화된 경우 OpenAI Responses API를 사용한다. 비교는 종합해설, 매출, 수요성, 임대료를 생성한다. 상세 분석은 매출, 거래 건수, 유동인구, 임대매물의 해설을 먼저 조회하고 저장된 해설이 없으면 처음 요청에서 생성한다. 잘못된 근거 ID나 응답 형식은 실패로 처리한다.
-- 후보 선택 화면에서 비교를 시작하면 브라우저가 종합해설, 매출, 수요성, 임대료 요청을 동시에 보낸다. 각 탭은 완료된 응답을 즉시 표시하며 탭을 전환하면 같은 요청 상태와 응답을 사용한다. 종합해설이 생성되는 동안 첫 화면에는 조작을 막지 않는 진행 알림을 표시한다. 다른 탭에서 해설이 진행 중이면 해당 해설 영역에만 생성 상태를 표시한다. 서버의 기본 동시 생성 한도는 4개다. 임대 조건이 바뀌면 해당 조건의 임대료 해설만 요청한다.
+- 해설이 활성화된 환경에서 사용자가 해설 버튼을 누르면 브라우저가 요청을 시작한다. 후보 비교는 비교용 4개 요청을 동시에 시작하고 후보 간 차이 화면에 종합해설을 표시한다. 상권 리포트는 매출, 거래 건수, 유동인구, 임대매물의 해설을 요청하고 각 섹션에 표시한다. 서버의 기본 동시 생성 한도는 4개다.
 - 비교용 프롬프트는 `backend/app/prompts/common.md`, `backend/app/prompts/comparison/common.md`, 탭별 Markdown 순서로 결합한다. `system`에 결합된 지시를, `user`에 탭별 `area_data` JSON을 전달한다. 파일을 수정하면 내용이 달라져 기존 캐시와 분리된다. 서버 이미지에는 `backend/` 복사 단계에서 Markdown이 포함된다.
-- 임대료 해설은 층 조건에 해당하는 광고의 월세와 보증금 평균을 별도로 사용한다. 각 항목의 유효 값이 5개 이상이고 사분위 범위가 0보다 크면 1.5 IQR 기준을 적용한다. 화면 표의 면적 환산 임대료와 매출 대비 비율은 기존 계산을 사용한다.
-- 해설 캐시 키는 후보 코드를 정렬한 요청 조건, 근거 값, 모델과 프롬프트를 포함한 SHA-256 해시다. 완료된 비교 해설은 기본 86,400초 동안 재사용한다. 상세 해설은 분기와 지표, 프롬프트, 모델이 일치하는 동안 재사용한다. 같은 키의 생성이 진행 중이면 HTTP 202와 `Retry-After: 2`를 반환한다. 최초 요청이 생성 완료까지 연결을 유지하며, 생성 잠금이 만료되면 다음 요청이 다시 처리할 수 있다.
+- 임대료 해설은 층 조건에 해당하는 광고의 월세와 보증금 평균을 별도로 사용한다. 각 항목의 유효 값이 5개 이상이고 사분위 범위가 0보다 크면 1.5 IQR 기준을 적용한다. 맞춤 후보에서 쓰는 면적당 월세는 전체 상권 요약 API에서 매물별 면적당 월세의 중앙값으로 계산한다.
+- 해설 캐시 키는 후보 코드를 정렬한 요청 조건, 근거 값, 모델과 프롬프트를 포함한 SHA-256 해시다. 완료된 비교와 상세 해설은 요청 조건과 지표, 프롬프트, 모델이 일치하는 동안 시간 제한 없이 재사용한다. 같은 키의 생성이 진행 중이면 HTTP 202와 `Retry-After: 2`를 반환한다. 최초 요청이 생성 완료까지 연결을 유지하며, 생성 잠금이 만료되면 다음 요청이 다시 처리할 수 있다.
 - `LLM_ENABLED=false`인 모드에서는 공급자 호출과 해설 캐시 접근을 건너뛴다. 자료 부족, 비활성 및 실패도 해설 응답 상태로 전달하며 지도와 기본 분석 API를 따로 이용할 수 있다.
 - 운영에서 LLM을 켜려면 지정 모델과 서버 API 키, 영속 쓰기 DB, 공개 해설 설정 또는 서비스 접근 토큰이 필요하다. `LLM_PUBLIC_ACCESS=true`이면 방문자 토큰 없이 해설을 요청할 수 있다. `/metrics`는 설정된 서비스 접근 토큰으로 인증한다.
 
@@ -49,8 +49,10 @@ flowchart LR
 
 | 변경하려는 부분 | 시작 파일 |
 | --- | --- |
-| 지도 선택, 비교와 상세 화면 경로 | [`frontend/src/App.tsx`](../frontend/src/App.tsx), [`MapPicker.tsx`](../frontend/src/MapPicker.tsx), [`selection.mjs`](../frontend/src/selection.mjs) |
-| 매출/수요 차트, 임대 비교, 해설 UI | [`Charts.tsx`](../frontend/src/Charts.tsx), [`RentComparison.tsx`](../frontend/src/RentComparison.tsx), [`ExplanationPanel.tsx`](../frontend/src/ExplanationPanel.tsx) |
+| 화면 상태와 경로, 고민 정의 | [`frontend/src/App.tsx`](../frontend/src/App.tsx), [`concerns.mjs`](../frontend/src/concerns.mjs), [`selection.mjs`](../frontend/src/selection.mjs) |
+| 고민별 점수, 맞춤 순서, 쉬운 말 설명 | [`matching.mjs`](../frontend/src/matching.mjs) |
+| 시작, 고민 진단, 맞춤 후보, 비교, 리포트 화면 | [`frontend/src/screens/`](../frontend/src/screens/) |
+| 지도, 매출/경쟁/수요 차트, 해설 UI | [`Maps.tsx`](../frontend/src/Maps.tsx), [`Charts.tsx`](../frontend/src/Charts.tsx), [`ExplanationPanel.tsx`](../frontend/src/ExplanationPanel.tsx) |
 | HTTP 엔드포인트, 오류와 인증 처리 | [`backend/app/main.py`](../backend/app/main.py) |
 | 요청 및 응답 데이터 계약 | [`schemas.py`](../backend/app/schemas.py), [`frontend/src/types.ts`](../frontend/src/types.ts), [OpenAPI JSON](api/openapi.json) |
 | 지표 계산, 상세/비교 응답, 반경 필터 | [`backend/app/analysis.py`](../backend/app/analysis.py) |

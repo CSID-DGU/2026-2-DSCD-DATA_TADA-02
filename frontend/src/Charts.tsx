@@ -1,5 +1,6 @@
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, DefaultTooltipContent, DefaultZIndexes, Line, ResponsiveContainer, Tooltip, usePlotArea, useXAxisScale, useYAxisScale, XAxis, YAxis, ZIndexLayer } from 'recharts';
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, DefaultTooltipContent, DefaultZIndexes, Line, ReferenceArea, ResponsiveContainer, Tooltip, usePlotArea, useXAxisScale, useYAxisScale, XAxis, YAxis, ZIndexLayer } from 'recharts';
 import AnalysisIcon from './AnalysisIcon';
+import { forecastStoreCounts, offsetQuarter, salesTimeline } from './cafeMetrics';
 import type { Detail, Distribution } from './types';
 
 const totalColor = 'var(--sales-total)';
@@ -7,6 +8,9 @@ const averageColor = 'var(--sales-average)';
 const shortQuarter = (quarter: string) => `${quarter.slice(2, 4)}.${quarter.slice(-1)}Q`;
 const totalLabel = (value: unknown) => Number(value).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const averageLabel = (value: unknown) => Number(value).toLocaleString('ko-KR', { maximumFractionDigits: 0 });
+const BLUE = '#3182F6';
+const GREY_BAR = '#E5E8EB';
+const TICK = { fill: '#6B7684', fontSize: 12 };
 
 export function TrendChart({ detail, recent, setRecent }: { detail: Detail; recent: boolean; setRecent: (recent: boolean) => void }) {
   const isDemo = detail.meta.data_mode === 'demo';
@@ -57,10 +61,10 @@ export function TrendChart({ detail, recent, setRecent }: { detail: Detail; rece
       <ResponsiveContainer width="100%" height={330}>
         <ComposedChart data={data} margin={{ top: 34, right: 10, bottom: 10, left: 6 }} accessibilityLayer>
           {forecastStartQuarter && <ForecastPeriodBackground startQuarter={forecastStartQuarter} />}
-          <CartesianGrid stroke="#dce7ef" strokeDasharray="4 4" vertical={false} />
-          <XAxis dataKey="quarter" tick={{ fill: '#405777', fontSize: 12 }} tickFormatter={shortQuarter} tickMargin={8} minTickGap={15} padding={{ left: 22, right: 22 }} />
-          <YAxis yAxisId="total" tick={{ fill: totalColor, fontSize: 12 }} domain={['auto', 'auto']} width={43} tickFormatter={v => String(v)} />
-          <YAxis yAxisId="average" orientation="right" tick={{ fill: averageColor, fontSize: 12 }} domain={['auto', 'auto']} width={57} tickFormatter={averageLabel} />
+          <CartesianGrid stroke="#F2F4F6" vertical={false} />
+          <XAxis dataKey="quarter" tick={TICK} axisLine={false} tickLine={false} tickFormatter={shortQuarter} tickMargin={8} minTickGap={15} padding={{ left: 22, right: 22 }} />
+          <YAxis yAxisId="total" axisLine={false} tickLine={false} tick={{ fill: totalColor, fontSize: 12 }} domain={['auto', 'auto']} width={43} tickFormatter={v => String(v)} />
+          <YAxis yAxisId="average" orientation="right" axisLine={false} tickLine={false} tick={{ fill: averageColor, fontSize: 12 }} domain={['auto', 'auto']} width={57} tickFormatter={averageLabel} />
           <Tooltip
             content={props => <DefaultTooltipContent {...props} payload={props.label === lastObservedQuarter
               ? props.payload.filter(({ dataKey }) => dataKey !== 'forecastTotal' && dataKey !== 'forecastAverage')
@@ -68,8 +72,8 @@ export function TrendChart({ detail, recent, setRecent }: { detail: Detail; rece
             labelFormatter={label => typeof label === 'string' ? shortQuarter(label) : label}
             formatter={(value, name) => [Array.isArray(value) ? value.map(averageLabel).join('~') : formatNumber(value), name]}
           />
-          {hasRange90 && <Area yAxisId="average" dataKey="range90" type="linear" name="점포당 90% 범위 (만 원)" fill="#b9eceb" fillOpacity={.35} stroke="none" />}
-          {hasRange80 && <Area yAxisId="average" dataKey="range80" type="linear" name="점포당 80% 범위 (만 원)" fill="#6fd3d2" fillOpacity={.4} stroke="none" />}
+          {hasRange90 && <Area yAxisId="average" dataKey="range90" type="linear" name="점포당 90% 범위 (만 원)" fill="#E8F3FF" fillOpacity={.7} stroke="none" />}
+          {hasRange80 && <Area yAxisId="average" dataKey="range80" type="linear" name="점포당 80% 범위 (만 원)" fill="#C9E2FF" fillOpacity={.6} stroke="none" />}
           <Line yAxisId="total" dataKey="total" name="총매출액 (억 원)" stroke={totalColor} strokeWidth={2.5} dot={{ r: 3, fill: totalColor }} connectNulls={false} isAnimationActive={false} />
           <Line yAxisId="average" dataKey="average" name="점포당 평균 매출액 (만 원)" stroke={averageColor} strokeWidth={2.5} dot={{ r: 3, fill: averageColor }} connectNulls={false} isAnimationActive={false} />
           {hasTotalForecast && <Line yAxisId="total" dataKey="forecastTotal" name={`총매출액 ${forecastLabel} (억 원)`} stroke={totalColor} strokeWidth={2}
@@ -82,7 +86,7 @@ export function TrendChart({ detail, recent, setRecent }: { detail: Detail; rece
         </ComposedChart>
       </ResponsiveContainer>
     </div>
-    {hasForecast && <p className="sales-forecast-note"><AnalysisIcon name="info" /><span>보라색 배경은 예측선이 이어지는 구간입니다. 실제 매출은 예측값과 다를 수 있습니다.{(hasRange80 || hasRange90) && ' 청록색 음영은 점포당 평균 매출의 예측 범위입니다.'}</span></p>}
+    {hasForecast && <p className="sales-forecast-note"><AnalysisIcon name="info" /><span>회색 배경은 예측선이 이어지는 구간이에요. 실제 매출은 예측값과 다를 수 있어요.{(hasRange80 || hasRange90) && ' 파란 음영은 점포당 평균 매출의 예측 범위예요.'}</span></p>}
     <details className="chart-data"><summary>그래프 수치 표로 보기</summary><div className="table-scroll"><table><thead><tr><th>분기</th><th>총매출액 (억 원)</th><th>점포당 평균 매출액 (만 원)</th><th>자료 구분</th></tr></thead>
       <tbody>{data.map((row, i) => <tr key={row.quarter}><td>{row.quarter}</td><td>{formatNumber(row.total ?? row.forecastTotal)}</td><td>{formatNumber(row.average ?? row.forecastAverage)}</td><td>{i < actual.length ? (isDemo ? '과거 예시' : '관측 통계') : forecastLabel}</td></tr>)}</tbody>
     </table></div></details>
@@ -96,7 +100,7 @@ function ForecastPeriodBackground({ startQuarter }: { startQuarter: string }) {
 
   return <ZIndexLayer zIndex={DefaultZIndexes.grid - 1}>
     <rect x={startX} y={plot.y} width={plot.x + plot.width - startX} height={plot.height}
-      fill="#e6d9fb" fillOpacity={.35} aria-hidden="true" pointerEvents="none" />
+      fill="#F2F4F6" fillOpacity={1} aria-hidden="true" pointerEvents="none" />
   </ZIndexLayer>;
 }
 
@@ -136,16 +140,73 @@ function SalesChartAnnotations({ points, observedCount, recent }: {
 
 function formatNumber(value: unknown) { return value == null ? '자료 없음' : Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
 
-export function DemandCharts({ distribution }: { distribution: Distribution }) {
+export function CompetitionChart({ detail, showForecast = false }: { detail: Detail; showForecast?: boolean }) {
+  const timeline = showForecast ? salesTimeline(detail) : undefined;
+  const projectedStores = showForecast ? forecastStoreCounts(detail) : new Map<string, number>();
+  const quarter = detail.meta.quarter;
+  const forecastSales = new Map(timeline?.points.map(point => [point.quarter, point.forecastTotal]));
+  const projected = [offsetQuarter(quarter, 1), offsetQuarter(quarter, 2)].map(target => ({
+    quarter: target, stores: projectedStores.get(target) ?? null, sales: null,
+    projectedSales: forecastSales.get(target) ?? null, isForecast: true,
+  }));
+  const lastForecast = projected.filter(row => row.stores != null || row.projectedSales != null).at(-1)?.quarter;
+  const future = lastForecast ? projected.filter(row => row.quarter <= lastForecast) : [];
+  const hasSalesForecast = future.some(row => row.projectedSales != null);
+  const currentEstimate = forecastSales.get(quarter) ?? null;
+  const actual = detail.observations.slice(-12).map(row => ({
+    quarter: row.quarter, stores: row.store_count, sales: row.total_sales_krw == null ? null : row.total_sales_krw / 1e8,
+    projectedSales: hasSalesForecast && row.quarter === quarter ? currentEstimate : null, isForecast: false,
+  }));
+  const data = [...actual, ...future];
+  return <div className="chart-container" role="img" aria-label="분기별 카페 수와 상권 카페 매출">
+    <div className="sales-axis-labels competition-axis">
+      <span>카페 수 (곳){projectedStores.size > 0 && ' / 점선 테두리는 예측'}</span>
+      <span>상권 카페 매출 (억 원){hasSalesForecast && ' / 점선은 예측'}</span>
+    </div>
+    <ResponsiveContainer width="100%" height={260} minWidth={0}>
+      <ComposedChart data={data} margin={{ top: 12, right: 10, bottom: 6, left: 0 }} accessibilityLayer>
+        {lastForecast && <ReferenceArea x1={currentEstimate == null ? future[0].quarter : quarter} x2={lastForecast}
+          yAxisId="sales" fill="#dcecff" fillOpacity={.8} stroke="none" />}
+        <XAxis dataKey="quarter" tickFormatter={shortQuarter} tick={TICK} axisLine={false} tickLine={false} minTickGap={12} />
+        <YAxis yAxisId="stores" tick={TICK} axisLine={false} tickLine={false} width={40} allowDecimals={false} />
+        <YAxis yAxisId="sales" orientation="right" tick={{ ...TICK, fill: BLUE }} axisLine={false} tickLine={false} width={46} />
+        <Tooltip labelFormatter={label => typeof label === 'string' ? shortQuarter(label) : label}
+          formatter={(value, name, item) => item.dataKey === 'stores' && item.payload?.isForecast && typeof value === 'number'
+            ? [`약 ${Math.round(value).toLocaleString('ko-KR')}`, '카페 수 예측 (곳)'] : [formatNumber(value), name]}
+          content={props => <DefaultTooltipContent {...props} payload={props.label === quarter
+            ? props.payload.filter(item => item.dataKey !== 'projectedSales') : props.payload} />} />
+        <Bar yAxisId="stores" dataKey="stores" name="카페 수 (곳)" fill={GREY_BAR} radius={[6, 6, 0, 0]} isAnimationActive={false}>
+          {data.map(row => <Cell key={row.quarter} fill={row.isForecast ? '#f7fbff' : GREY_BAR}
+            stroke={row.isForecast ? '#73849a' : undefined} strokeDasharray={row.isForecast ? '4 3' : undefined} />)}
+        </Bar>
+        <Line yAxisId="sales" dataKey="sales" name="상권 카페 매출 (억 원)" stroke={BLUE} strokeWidth={2.5} dot={{ r: 3, fill: BLUE }} isAnimationActive={false} />
+        {hasSalesForecast && <Line yAxisId="sales" dataKey="projectedSales" name="상권 카페 매출 예측 (억 원)" stroke={BLUE}
+          strokeDasharray="5 4" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />}
+      </ComposedChart>
+    </ResponsiveContainer>
+  </div>;
+}
+
+export function DemandCharts({ distribution, highlight = {} }: {
+  distribution: Distribution; highlight?: Partial<Record<'age' | 'weekday' | 'time', string[]>>;
+}) {
+  const emphasized = (dimension: 'age' | 'weekday' | 'time') => {
+    if (highlight[dimension]?.length) return new Set(highlight[dimension]);
+    const top = distribution[dimension].reduce<typeof distribution.age[number] | null>((best, bin) => bin.value != null && (best?.value == null || bin.value > best.value) ? bin : best, null);
+    return new Set(top ? [top.label] : []);
+  };
   return <div className="demand-grid">{(['age', 'weekday', 'time'] as const).map((dimension, index) => <section className={`panel ${dimension === 'time' ? 'wide' : ''}`} key={dimension}>
     <h2>{['연령별', '요일별', '시간대별'][index]} 분포</h2>
-    <p className="muted">{distribution[`${dimension}_basis`]} / 단위: {distribution.unit}</p>
+    <p className="muted">{distribution[`${dimension}_basis`]} / 단위: {distribution.unit}{highlight[dimension]?.length ? ' / 파란색은 고르신 조건' : ' / 파란색은 가장 많은 구간'}</p>
     <ResponsiveContainer width="100%" height={245}>
       <BarChart data={distribution[dimension]} layout={dimension === 'age' ? 'vertical' : 'horizontal'} margin={{ left: dimension === 'age' ? 35 : 10, right: 20, bottom: 5 }} accessibilityLayer>
-        <CartesianGrid stroke="#dce7ef" strokeDasharray="4 4" horizontal={dimension !== 'age'} vertical={dimension === 'age'} />
-        {dimension === 'age' ? <><XAxis type="number" /><YAxis type="category" dataKey="label" width={65} /></> : <><XAxis dataKey="label" tick={{ fontSize: 11 }} /><YAxis /></>}
+        {dimension === 'age'
+          ? <><XAxis type="number" tick={TICK} axisLine={false} tickLine={false} tickFormatter={averageLabel} /><YAxis type="category" dataKey="label" width={65} tick={TICK} axisLine={false} tickLine={false} /></>
+          : <><XAxis dataKey="label" tick={{ ...TICK, fontSize: 11 }} axisLine={false} tickLine={false} /><YAxis tick={TICK} axisLine={false} tickLine={false} tickFormatter={averageLabel} width={56} /></>}
         <Tooltip formatter={value => Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })} />
-        <Bar dataKey="value" name={distribution.unit} fill="#009da5" radius={dimension === 'age' ? [0, 4, 4, 0] : [4, 4, 0, 0]} />
+        <Bar dataKey="value" name={distribution.unit} fill={GREY_BAR} radius={dimension === 'age' ? [0, 6, 6, 0] : [6, 6, 0, 0]}>
+          {distribution[dimension].map(bin => <Cell key={bin.label} fill={emphasized(dimension).has(bin.label) ? BLUE : GREY_BAR} />)}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
     <details className="chart-data"><summary>분포 수치 보기</summary><table><thead><tr><th>구분</th><th>{distribution.unit}</th><th>분기 구성비 (%)</th></tr></thead><tbody>{distribution[dimension].map(bin => <tr key={bin.label}><td>{bin.label}</td><td>{formatNumber(bin.value)}</td><td>{formatNumber(bin.share_pct)}</td></tr>)}</tbody></table></details>

@@ -183,6 +183,7 @@ class DistributionBin(BaseModel):
 
 class Distribution(BaseModel):
     unit: str
+    total: float | None = None
     age_basis: str
     weekday_basis: str
     time_basis: str
@@ -202,6 +203,46 @@ class DetailResponse(BaseModel):
     stores: list[Store]
     boundary: dict | None = None
     missing_reason: str | None = None
+
+
+class TransactionShares(BaseModel):
+    age: list[float | None]
+    time: list[float | None]
+    weekday: list[float | None]
+
+
+class AnnualOutlook(BaseModel):
+    start_quarter: str
+    end_quarter: str
+    group: str
+    sample_count: int
+    last_year_sales_krw: float
+    sales_low_krw: float
+    sales_high_krw: float
+    last_year_average_sales_krw: float
+    average_low_krw: float
+    average_high_krw: float
+    coverage_pct: float
+    average_coverage_pct: float
+
+
+class MarketArea(CurrentMetrics):
+    area_code: str
+    opened_store_count: int | None = None
+    closed_store_count: int | None = None
+    franchise_store_count: int | None = None
+    worker_count: int | None = None
+    resident_count: int | None = None
+    transaction_shares: TransactionShares | None = None
+    forecast_average_sales_change_pct: float | None = None
+    rent_sample_count: int = 0
+    rent_per_m2_krw: float | None = None
+    annual_outlook: AnnualOutlook | None = None
+
+
+class MarketOverviewResponse(BaseModel):
+    meta: Metadata
+    items: list[MarketArea]
 
 
 class CatalogResponse(BaseModel):
