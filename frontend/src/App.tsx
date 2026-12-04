@@ -4,16 +4,19 @@ import { api } from './api';
 import CandidatePicker from './cafe/CandidatePicker';
 import CafeComparison, { type ReportSection } from './cafe/CafeComparison';
 import CafeReport from './cafe/CafeReport';
+import { RentalVisits, RentalVisit } from './cafe/RentalVisits';
+import { readSavedRentals, writeSavedRentals } from './cafe/visitMetrics';
 import SelectionProgress from './cafe/SelectionProgress';
 import { CONCERNS, METRICS, measure, metricValue, quarterLabel, type Concern } from './cafeMetrics';
 import { MAX_CANDIDATES, toggleCandidate } from './selection.mjs';
-import type { Area, Config, MarketArea, MarketOverview } from './types';
+import type { Area, Config, MarketArea, MarketOverview, Rental } from './types';
 
 const FALLBACK_QUARTER = '2026Q2';
-const VIEWS = ['start', 'concerns', 'pick', 'compare', 'report'] as const;
-const SECTIONS: ReportSection[] = ['overview', ...CONCERNS, 'rent', 'checklist'];
+const NO_RENTALS: Rental[] = [];
+const VIEWS = ['start', 'concerns', 'pick', 'compare', 'report', 'visits', 'visit'] as const;
+const SECTIONS: ReportSection[] = ['overview', ...CONCERNS, 'rent'];
 type View = typeof VIEWS[number];
-type Route = { view: View; concerns: Concern[]; picks: string[]; code: string; section: ReportSection };
+type Route = { view: View; concerns: Concern[]; picks: string[]; code: string; section: ReportSection; rental: string };
 
 const contains = <T extends string>(values: readonly T[], input: string): input is T =>
   values.some(value => value === input);
@@ -29,7 +32,8 @@ function readRoute(): Route {
     concerns: [...new Set(concerns)],
     picks: [...new Set((params.get('pick') ?? '').split(',').filter(Boolean))].slice(0, MAX_CANDIDATES),
     code: params.get('area') ?? '',
-    section: contains(SECTIONS, section) ? section : 'overview',
+    section: section === 'checklist' ? 'rent' : contains(SECTIONS, section) ? section : 'overview',
+    rental: params.get('rental') ?? '',
   };
 }
 
@@ -39,14 +43,14 @@ function Start({ quarter, count, onStart }: { quarter: string; count: number; on
     ['서울 안에서 어디쯤이야?', '매출, 손님, 카페 수의 서울 내 위치와 최근 1년 흐름을 보여 드려요.'],
     ['임대료는 얼마야?', '후보별 1층 매물의 10평당 월세, 보증금, 매물 수를 살펴봐요.'],
     ['한 곳씩 자세히 보면?', '상권별 상세 분석에서 고민 순서대로 지표와 향후 두 분기 매출 예측을 보여 드려요.'],
-    ['직접 가서 뭘 봐야 해?', '주변 카페와 매물을 지도에서 보고, 현장에서 확인할 항목을 챙겨요.'],
+    ['직접 가 볼 매물은?', '여러 상권에서 매물을 담고, 답사 후보에서 비교해요.'],
   ];
   return <div className="start">
     <section className="hero">
       <p className="eyebrow">서울 카페 상권 비교</p>
-      <h1>생각해 둔 상권들,<br />어디가 나을지 같이 골라 드려요</h1>
+      <h1>생각해 둔 카페 상권을<br />한눈에 비교해요</h1>
       <p className="lead"><strong>가장 큰 고민</strong>부터 고르고, 후보 상권 <strong>2~5곳</strong>을 골라 주세요.<br />
-        서울 안 위치와 추세, 직접 가서 확인할 항목까지 한 곳에서 살펴봐요.</p>
+        서울 안 위치와 추세를 비교하고, 직접 가 볼 매물을 담아요.</p>
       <div className="hero-actions"><button className="primary big" onClick={onStart}>고민부터 고르기</button>
         <span className="muted">서울 상권 {measure(count, '곳')} / {quarterLabel(quarter)}</span></div>
     </section>
@@ -90,6 +94,10 @@ export default function App() {
   const [attempt, setAttempt] = useState(0);
   const [marketAttempt, setMarketAttempt] = useState(0);
   const [notice, setNotice] = useState('');
+  const [savedByMode, setSavedByMode] = useState(readSavedRentals);
+  const [visitFilters, setVisitFilters] = useState({ sales: '', demand: '' });
+  const dataMode = catalog?.config.data_mode ?? '';
+  const savedRentals = savedByMode[dataMode] ?? NO_RENTALS;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -141,6 +149,8 @@ export default function App() {
       params.set('area', next.code);
       params.set('section', next.section);
     }
+    if ((next.view === 'visits' || next.view === 'visit') && next.code) params.set('area', next.code);
+    if (next.view === 'visit') params.set('rental', next.rental);
     if (replace) history.replaceState(null, '', `#${params}`);
     else {
       history.pushState(null, '', `#${params}`);
@@ -157,6 +167,14 @@ export default function App() {
     } catch (err) { setNotice((err as Error).message); }
   }
 
+  function toggleRental(rental: Rental) {
+    const exists = savedRentals.some(item => item.id === rental.id);
+    const next = { ...savedByMode, [dataMode]: exists
+      ? savedRentals.filter(item => item.id !== rental.id) : [...savedRentals, rental] };
+    setSavedByMode(next);
+    if (!writeSavedRentals(next)) setNotice('브라우저 저장소에 접근할 수 없어 이번 탭에서만 답사 후보를 유지해요.');
+  }
+
   if (!catalog) return <main className="startup">
     <h1>카페 상권 비교</h1>
     {error ? <><p role="alert">{error}</p><button className="primary" onClick={() => { setError(''); setAttempt(n => n + 1); }}>다시 시도</button></>
@@ -169,6 +187,8 @@ export default function App() {
       <button className="brand" onClick={() => go({ view: 'start' })}><AnalysisIcon name="pin" />카페 상권 비교 <small>DATA TADA</small></button>
       <span className="topbar-meta">{catalog.config.data_mode === 'demo' ? '개발용 가상 자료' : `${quarterLabel(quarter)} 서울시 상권 통계`}</span>
       {picks.length >= 2 && route.concerns.length > 0 && view !== 'compare' && <button className="basket-button" onClick={() => go({ view: 'compare' })}>비교 결과 <b>{picks.length}</b></button>}
+      <button className="basket-button visit-basket" onClick={() => go({ view: 'visits' })}
+        aria-current={view === 'visits' || view === 'visit' ? 'page' : undefined}>답사 후보 <b>{savedRentals.length}</b></button>
     </div></header>
     <main id="main" className="page" tabIndex={-1}>
       {notice && <div className="notice toast" role="alert">{notice}<button className="link" onClick={() => setNotice('')}>닫기</button></div>}
@@ -186,8 +206,17 @@ export default function App() {
         ? <CafeReport key={reportArea.code} area={reportArea} areas={selected} openSection={route.section} concerns={route.concerns}
             quarter={quarter} market={marketByCode.get(reportArea.code)} city={city}
             onBack={() => go({ view: picks.length >= 2 ? 'compare' : 'pick' })}
-            onSwitch={code => go({ code }, true)} onSection={section => go({ section }, true)} />
+            onSwitch={code => go({ code }, true)} onSection={section => go({ section }, true)}
+            savedRentals={savedRentals} onToggleRental={toggleRental} onVisits={() => go({ view: 'visits' })} />
         : <div className="panel empty"><h2>상권을 찾을 수 없어요</h2><button onClick={() => go({ view: 'pick' })}>후보 고르기</button></div>)}
+      {view === 'visits' && <RentalVisits rentals={savedRentals} areas={byArea} market={marketByCode} quarter={quarter}
+        concerns={route.concerns} onConcerns={concerns => go({ concerns }, true)} onRemove={toggleRental}
+        filters={visitFilters} onFilters={setVisitFilters} marketPending={!market && !marketError}
+        onOpen={rental => go({ view: 'visit', rental: rental.id })}
+        onBack={() => go(reportArea ? { view: 'report', section: 'rent' } : { view: 'pick' })} />}
+      {view === 'visit' && <RentalVisit key={route.rental} rental={savedRentals.find(rental => rental.id === route.rental)}
+        areas={byArea} quarter={quarter} concerns={route.concerns} onBack={() => go({ view: 'visits' })}
+        onReport={code => go({ view: 'report', code, section: 'rent' })} />}
     </main>
     <footer className="site-footer">서울시 상권분석서비스 {quarterLabel(quarter)} 통계, 팀 기준 매출 예측, 수집한 공개 임대 광고와 카페 자료</footer>
   </>;

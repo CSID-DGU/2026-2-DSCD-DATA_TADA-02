@@ -1,0 +1,51 @@
+import { metricValue, type Concern } from '../cafeMetrics';
+import type { Bin, MarketArea, Rental } from '../types';
+
+const storageKey = 'data-tada:visit-rentals:v1';
+type SavedRentals = Record<string, Rental[]>;
+
+export function readSavedRentals(): SavedRentals {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as SavedRentals;
+    return Object.fromEntries(['demo', 'supabase'].flatMap(mode => Array.isArray(saved?.[mode])
+      ? [[mode, saved[mode].filter(rental => rental && typeof rental.id === 'string'
+        && typeof rental.area_code === 'string' && typeof rental.title === 'string'
+        && Number.isFinite(rental.latitude) && Number.isFinite(rental.longitude))]]
+      : []));
+  } catch {
+    return {};
+  }
+}
+
+export function writeSavedRentals(saved: SavedRentals) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type VisitMetrics = Record<Concern, number | null>;
+
+export function visitMetrics(area: MarketArea | undefined, quarter: string, cafes: number | undefined): VisitMetrics {
+  return { sales: metricValue('sales', area, quarter), demand: metricValue('demand', area, quarter), competition: cafes ?? null };
+}
+
+export function byVisitPriority(a: VisitMetrics, b: VisitMetrics, concerns: Concern[]) {
+  for (const concern of concerns) {
+    const first = a[concern];
+    const second = b[concern];
+    if (first === second) continue;
+    if (first == null) return 1;
+    if (second == null) return -1;
+    return concern === 'competition' ? first - second : second - first;
+  }
+  return 0;
+}
+
+export function mostCommon(bins: Bin[] | undefined): Bin[] {
+  const observed = bins?.filter(bin => bin.value != null && bin.value > 0) ?? [];
+  const maximum = Math.max(...observed.map(bin => bin.value!));
+  return observed.filter(bin => bin.value === maximum);
+}
