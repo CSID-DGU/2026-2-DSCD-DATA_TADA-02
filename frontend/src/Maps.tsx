@@ -6,6 +6,7 @@ import { OPEN_STREET_MAP } from './mapTiles';
 import { MIN_STORES } from './matching.mjs';
 import type { Area, Rental, Store } from './types';
 import type { WalkOrigin, WalkRoute } from './cafe/VisitWalk';
+import { VISIT_FACILITY_RADIUS, VISIT_ROUTE_RADIUS, type VisitFacility } from './cafe/visitGeometry';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -162,13 +163,17 @@ const locationIcons = {
   store: L.divIcon({ className: 'location-marker location-marker-store', iconSize: [22, 22], iconAnchor: [11, 11],
     html: '<span class="location-marker-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h12v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm12 1h2a2 2 0 0 1 0 4h-2M3 20h15M8 5V3m4 2V3"/></svg></span>' }),
 };
+const facilityIcon = L.divIcon({ className: 'visit-facility-pin', html: '<span aria-hidden="true"></span>', iconSize: [22, 22], iconAnchor: [11, 11] });
+
+type VisitOverlay = { facilities: VisitFacility[]; active?: VisitFacility; cafes: Set<string>; onSelect: (id: string) => void };
 
 export function LocationMap({ area, rentals, stores, selectedRentalId, selectedStoreId, hovered, radius, onSelectRental, onSelectStore,
-  demo, highlightArea = false, walkOrigin, walkRoute }: {
+  demo, highlightArea = false, walkOrigin, walkRoute, visitOverlay }: {
   area: Area; rentals: Rental[]; stores: Store[]; selectedRentalId: string; selectedStoreId: string;
   hovered: LocationPoint | null; radius?: number;
   onSelectRental: (id: string) => void; onSelectStore: (id: string) => void; demo: boolean; highlightArea?: boolean;
   walkOrigin?: WalkOrigin; walkRoute?: WalkRoute;
+  visitOverlay?: VisitOverlay;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const markers = useRef<Record<LocationPoint['kind'], Map<string, L.Marker>> | null>(null);
@@ -208,11 +213,31 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
       }).addTo(layer).getBounds();
     }
 
+    if (walkRoute && visitOverlay) {
+      const corridor = L.polyline(walkRoute.points, {
+        color: '#7c3aed', opacity: .16, lineCap: 'round', interactive: false,
+      }).addTo(layer);
+      const sizeCorridor = () => {
+        const center = map.getCenter();
+        const meters = map.distance(center, map.containerPointToLatLng(map.latLngToContainerPoint(center).add([100, 0])));
+        if (meters > 0) corridor.setStyle({ weight: VISIT_ROUTE_RADIUS * 200 / meters });
+      };
+      sizeCorridor();
+      map.on('zoomend', sizeCorridor);
+    }
     const ring = radius && referenceRental ? L.circle([referenceRental.latitude, referenceRental.longitude], { radius, color: '#3182F6', dashArray: '7 6', fillOpacity: .07 }).addTo(layer) : null;
+    if (visitOverlay?.active) {
+      const facility = visitOverlay.active;
+      L.circle([facility.latitude, facility.longitude], {
+        radius: VISIT_FACILITY_RADIUS, color: '#08765b', weight: 2, fillColor: '#10b981', fillOpacity: .24,
+        interactive: false,
+      }).addTo(layer);
+    }
     const addMarker = (point: Pick<Rental, 'id' | 'latitude' | 'longitude'>, kind: LocationPoint['kind'], name: string, select: (id: string) => void) => {
       const marker = L.marker([point.latitude, point.longitude], { icon: locationIcons[kind], riseOnHover: true })
         .bindTooltip(escape(name), { direction: 'top', offset: [0, -26] }).on('click', () => select(point.id)).addTo(layer);
       marker.getElement()?.setAttribute('aria-label', `${kind === 'rental' ? '임대 매물' : '카페'} ${name}`);
+      marker.getElement()?.classList.toggle('visit-cafe-match', kind === 'store' && !!visitOverlay?.cafes.has(point.id));
       byKind[kind].set(point.id, marker);
     };
     for (const rental of rentals) {
@@ -224,14 +249,25 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
     if (walkRoute) L.polyline(walkRoute.points, {
       color: '#6d28d9', weight: 5, opacity: .9, interactive: false,
     }).addTo(layer);
-    if (walkOrigin) {
+    if (walkOrigin && !visitOverlay?.facilities.some(facility => facility.id === walkOrigin.id)) {
       const start = L.latLng(walkOrigin.latitude, walkOrigin.longitude);
       L.circleMarker(start, { radius: 9, fillColor: '#6d28d9', fillOpacity: 1, color: '#fff', weight: 2 })
         .bindTooltip(escape(walkOrigin.name)).addTo(layer);
     }
+    for (const facility of visitOverlay?.facilities ?? []) {
+      const active = visitOverlay?.active?.id === facility.id;
+      const marker = L.marker([facility.latitude, facility.longitude], { icon: facilityIcon, riseOnHover: true, zIndexOffset: active ? 650 : 200 })
+        .bindTooltip(escape(facility.name), { direction: 'top', offset: [0, -10] })
+        .on('click', () => visitOverlay?.onSelect(facility.id)).addTo(layer);
+      const node = marker.getElement();
+      node?.setAttribute('aria-label', `시설 ${facility.name}`);
+      node?.setAttribute('aria-pressed', String(active));
+      node?.classList.toggle('visit-facility-active', active);
+    }
     if (walkRoute && selectedRental) {
       const bounds = L.latLngBounds(walkRoute.points).extend([selectedRental.latitude, selectedRental.longitude]);
       if (walkOrigin) bounds.extend([walkOrigin.latitude, walkOrigin.longitude]);
+      if (visitOverlay && ring) bounds.extend(ring.getBounds());
       map.fitBounds(bounds, { padding: [42, 42], maxZoom: 19, animate: false });
     } else if (ring) {
       const bounds = ring.getBounds();
@@ -248,7 +284,7 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
     });
     observer.observe(element.current);
     return () => { observer.disconnect(); markers.current = null; mapRef.current = null; map.remove(); };
-  }, [area, boundary, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore, walkOrigin, walkRoute]);
+  }, [area, boundary, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore, walkOrigin, walkRoute, visitOverlay]);
 
   useEffect(() => {
     const byKind = markers.current;
@@ -264,7 +300,7 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
         marker.setZIndexOffset(pointed ? 1000 : selected ? 500 : 0);
       }
     }
-  }, [area, boundary, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore, selectedRentalId, selectedStoreId, hovered, walkOrigin, walkRoute]);
+  }, [area, boundary, rentals, stores, referenceRental, radius, onSelectRental, onSelectStore, selectedRentalId, selectedStoreId, hovered, walkOrigin, walkRoute, visitOverlay]);
 
   useEffect(() => {
     const selected = selectedStore ?? selectedRental;
@@ -272,7 +308,7 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
   }, [selectedStore, selectedRental]);
   const mapCaption = boundary ? `파란 테두리는 ${area.name} 상권 경계예요.`
     : demo ? '개발용 예시 위치예요.'
-    : radius ? `파란 원은 매물 반경 ${radius}m${walkOrigin ? ' / 보라색 점은 도보 출발점' : ''}${walkRoute ? ' / 보라색 선은 도보 경로' : ''}`
+    : radius ? `파란 원은 매물 반경 ${radius}m${walkRoute ? ` / 보라색은 도보 경로와 양옆 ${VISIT_ROUTE_RADIUS}m` : ''}${visitOverlay?.active ? ` / 초록 원은 선택 시설 주변 ${VISIT_FACILITY_RADIUS}m` : ''}`
     : '공개 자료에서 확보한 위치예요.';
   return <div className="map-shell"><div ref={element} className="map-canvas detail-map" role="region" aria-label="임대 매물과 카페 지도" />
     <p className="map-caption">{mapCaption}</p>

@@ -5,7 +5,7 @@ import CandidatePicker from './cafe/CandidatePicker';
 import CafeComparison, { type ReportSection } from './cafe/CafeComparison';
 import CafeReport from './cafe/CafeReport';
 import { RentalVisits, RentalVisit } from './cafe/RentalVisits';
-import { readSavedRentals, writeSavedRentals } from './cafe/visitMetrics';
+import { readSavedRentals, writeSavedRentals, type VisitBudget } from './cafe/visitMetrics';
 import SelectionProgress from './cafe/SelectionProgress';
 import { CONCERNS, METRICS, measure, metricValue, quarterLabel, type Concern } from './cafeMetrics';
 import { MAX_CANDIDATES, toggleCandidate } from './selection.mjs';
@@ -95,7 +95,7 @@ export default function App() {
   const [marketAttempt, setMarketAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const [savedByMode, setSavedByMode] = useState(readSavedRentals);
-  const [visitFilters, setVisitFilters] = useState({ sales: '', demand: '' });
+  const [visitBudget, setVisitBudget] = useState<VisitBudget>({ rent: null, deposit: null });
   const dataMode = catalog?.config.data_mode ?? '';
   const savedRentals = savedByMode[dataMode] ?? NO_RENTALS;
 
@@ -210,8 +210,8 @@ export default function App() {
             savedRentals={savedRentals} onToggleRental={toggleRental} onVisits={() => go({ view: 'visits' })} />
         : <div className="panel empty"><h2>상권을 찾을 수 없어요</h2><button onClick={() => go({ view: 'pick' })}>후보 고르기</button></div>)}
       {view === 'visits' && <RentalVisits rentals={savedRentals} areas={byArea} market={marketByCode} quarter={quarter}
-        concerns={route.concerns} onConcerns={concerns => go({ concerns }, true)} onRemove={toggleRental}
-        filters={visitFilters} onFilters={setVisitFilters} marketPending={!market && !marketError}
+        concerns={route.concerns} onRemove={toggleRental}
+        budget={visitBudget} onBudget={setVisitBudget} marketPending={!market && !marketError}
         onOpen={rental => go({ view: 'visit', rental: rental.id })}
         onBack={() => go(reportArea ? { view: 'report', section: 'rent' } : { view: 'pick' })} />}
       {view === 'visit' && <RentalVisit key={route.rental} rental={savedRentals.find(rental => rental.id === route.rental)}

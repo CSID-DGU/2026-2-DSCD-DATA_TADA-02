@@ -179,6 +179,32 @@ def test_nearby_radius_filters_and_listing_ownership(client):
     assert client.get(f"/api/v1/areas/{code}/nearby-stores", params={"listing_id": listing, "radius_m": 99999}).status_code == 422
 
 
+def test_visit_stores_combines_rental_and_route_and_validates_path(client):
+    from backend.app.visit_geometry import METERS_PER_LATITUDE, VisitFootprint
+
+    code = CODES[0]
+    listing = client.get(f"/api/v1/areas/{code}/analysis").json()["rentals"][0]
+    lat, lon = listing["latitude"], listing["longitude"]
+    near = client.get(f"/api/v1/areas/{code}/nearby-stores", params={"listing_id": listing["id"], "radius_m": 100})
+    path = [(lat + 250 / METERS_PER_LATITUDE, lon), (lat, lon)]
+    payload = {"listing_id": listing["id"], "path": path}
+    url = f"/api/v1/areas/{code}/visit-stores"
+    response = client.post(url, json=payload)
+    assert response.status_code == 200
+    values = response.json()
+    assert {row["id"] for row in near.json()} <= {row["id"] for row in values}
+    assert all(s["distance_m"] <= 100 or s["route_distance_m"] <= 50 for s in values)
+    assert client.post(f"/api/v1/areas/{CODES[1]}/visit-stores", json=payload).status_code == 404
+    assert client.post(url, json={**payload, "path": path[::-1]}).status_code == 422
+    assert client.post(url, json={**payload, "path": [path[0]]}).status_code == 422
+
+    footprint = VisitFootprint(lat, lon, path)
+    assert footprint.distances(lat + 210 / METERS_PER_LATITUDE, lon + 25 / footprint.meters_per_longitude) == pytest.approx(
+        (211.48, 25), abs=0.01,
+    )
+    assert footprint.distances(lat + 325 / METERS_PER_LATITUDE, lon) == pytest.approx((325, 75))
+
+
 def test_metrics_use_route_templates_not_user_values(client):
     for code in CODES:
         client.get(f"/api/v1/areas/{code}/analysis")

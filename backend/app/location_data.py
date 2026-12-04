@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 from sqlalchemy import text
 
+from .visit_geometry import VisitFootprint
+
 
 RENTAL_FIELDS = """
     select r.listing_id as id, m.area_code, r.address, r.latitude, r.longitude,
@@ -126,6 +128,14 @@ def nearby_candidates(conn, code, listing_id, radius):
     lon_pad = lat_pad / cos(radians(abs(lat) + lat_pad))
     params = {"south": lat - lat_pad, "north": lat + lat_pad, "west": lon - lon_pad, "east": lon + lon_pad}
     return lat, lon, [store_payload(row) for row in conn.execute(NEARBY_CAFES, params).mappings()]
+
+
+def visit_candidates(conn, code, listing_id, path):
+    rental = conn.execute(RENTAL_POINT, {"code": code, "listing": listing_id}).mappings().first()
+    if rental is None:
+        return None
+    footprint = VisitFootprint(rental["latitude"], rental["longitude"], path)
+    return footprint, [store_payload(row) for row in conn.execute(NEARBY_CAFES, footprint.bounds).mappings()]
 
 
 def brand_menu(conn, store_id):

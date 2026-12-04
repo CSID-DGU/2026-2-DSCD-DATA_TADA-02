@@ -2460,8 +2460,6 @@ th.active-col .sort-btn b {
 
 .rental-actions-bar,
 .visit-heading-links,
-.visit-priorities,
-.visit-filters,
 .visit-walk-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2486,22 +2484,19 @@ th.active-col .sort-btn b {
 .visit-heading > p { margin: 8px 0; }
 .visit-heading-links a,
 .visit-walk-actions a,
-.visit-nearby a { color: #174fa8; font-weight: 700; }
+.visit-place-panel a { color: #174fa8; font-weight: 700; }
 
 .visit-empty { padding: 28px; }
 .visit-empty h1, .visit-empty h2 { margin: 0 0 12px; }
-.visit-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 20px 24px; }
-.visit-controls h2, .visit-nearby h2, .visit-walk h2 { margin: 0 0 12px; font-size: 19px; }
-.visit-controls p { margin: 10px 0 0; }
-.visit-priorities button[aria-pressed="true"] {
-  color: #174480;
-  background: var(--blue-50);
-  box-shadow: inset 0 0 0 1px #8cb9f8;
-}
-.visit-priorities button b { margin-right: 4px; }
-.visit-filters { align-items: end; }
-.visit-filters label { display: grid; flex: 1 1 115px; gap: 6px; max-width: 180px; font-size: 13px; }
-.visit-filters input { width: 100%; min-width: 0; }
+.visit-controls { padding: 20px 24px; }
+.visit-controls-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.visit-controls h2, .visit-place-panel h2, .visit-walk h2 { margin: 0 0 12px; font-size: 19px; }
+.visit-priorities { margin: 13px 0 0; color: var(--grey-700); font-size: 13px; }
+.visit-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.visit-budget { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.visit-budget label { font-size: 14px; font-weight: 700; }
+.visit-budget output { color: #174480; font-size: 13px; font-weight: 700; }
+.visit-budget input[type="range"] { width: 100%; min-width: 0; min-height: 32px; padding: 0; margin: 0; accent-color: #2265c7; background: transparent; }
 .visit-list-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; margin: 26px 0 10px; }
 .visit-list-heading h2, .visit-list-heading p { margin: 0; }
 
@@ -2509,7 +2504,7 @@ th.active-col .sort-btn b {
 .visit-list { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
 .visit-list-map { position: sticky; top: 80px; }
 .rental-visits .detail-map { height: clamp(320px, 48vw, 485px); }
-.visit-row, .visit-guide, .visit-walk, .visit-nearby { padding: 17px 20px; }
+.visit-row, .visit-guide, .visit-walk, .visit-place-panel { padding: 17px 20px; }
 .visit-row { scroll-margin-top: 84px; }
 .visit-row-selected { box-shadow: inset 0 0 0 2px var(--blue-600); }
 .visit-row header { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
@@ -2537,20 +2532,43 @@ th.active-col .sort-btn b {
 .visit-guide h3 small { padding: 3px 7px; border-radius: 6px; background: var(--blue-50); color: #174480; font-size: 13px; }
 .visit-guide h4 { margin: 0 0 9px; font-size: 16px; }
 .visit-guide p { margin: 8px 0 0; line-height: 1.6; }
-.visit-origin, .visit-nearby label { display: grid; gap: 6px; font-size: 14px; }
-.visit-origin select, .visit-nearby select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.visit-evidence { border-top: 1px solid var(--grey-200); padding-top: 9px; }
+.visit-origin { display: grid; gap: 6px; font-size: 14px; }
+.visit-origin select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .visit-walk-actions { margin: 11px 0; }
 .visit-walk-result { color: #5926a6; margin: 8px 0; font-weight: 750; }
 .visit-map-source { margin: 8px 0 0; line-height: 1.6; }
 .visit-map-source a { color: var(--grey-700); }
-.visit-store { margin-top: 10px; font-size: 14px; }
-.visit-store ul { padding-left: 20px; max-height: 12rem; overflow: auto; }
+#visit-context-map { scroll-margin-top: 72px; }
+.visit-inline-facility { min-height: 0; padding: 0; text-align: left; }
+.visit-facilities { display: flex; flex-wrap: wrap; gap: 8px; }
+.visit-facilities button { text-align: left; }
+.visit-facilities button[aria-pressed="true"] { color: #075642; background: #d8f5e8; }
+.visit-facility-pin > span {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 4px;
+  border: 2px solid white;
+  border-radius: 4px;
+  background: #08765b;
+  transform: rotate(45deg);
+  box-shadow: 0 1px 5px #0c453b66;
+}
+.visit-facility-active > span { box-shadow: 0 0 0 2px #08765b, 0 1px 5px #0c453b66; }
+.visit-map-column .location-marker-rental.location-marker-selected .location-marker-symbol { scale: 1.15; }
+.location-marker-store.visit-cafe-match .location-marker-symbol { background-color: #09775c; box-shadow: 0 0 0 2px #76d7af; }
+.visit-place-panel .store-menu { max-height: 12rem; overflow: auto; }
 
 @media (max-width: 740px) {
-  .visit-controls, .visit-layout { grid-template-columns: minmax(0, 1fr); }
+  .visit-layout { grid-template-columns: minmax(0, 1fr); }
   .visit-list-map { position: static; }
   .visit-layout-guide .visit-map-column { grid-row: 1; }
   .topbar-inner:has(.visit-basket) { flex-wrap: wrap; gap: 6px 10px; }
   .topbar-inner:has(.visit-basket) .brand { gap: 4px; font-size: 15px; }
   .topbar-inner:has(.visit-basket) .basket-button { padding-inline: 8px; font-size: 12px; }
+}
+
+@media (max-width: 460px) {
+  .visit-filters { grid-template-columns: minmax(0, 1fr); }
 }

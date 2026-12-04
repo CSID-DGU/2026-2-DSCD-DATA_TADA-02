@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -131,6 +131,18 @@ class Store(BaseModel):
     brand: str | None = None
     distance_m: float | None = None
     is_demo: bool = True
+
+
+VisitPoint = tuple[Annotated[float, Field(ge=37.3, le=37.8)], Annotated[float, Field(ge=126.6, le=127.3)]]
+
+
+class VisitStoresRequest(StrictModel):
+    listing_id: str = Field(min_length=1, max_length=80)
+    path: list[VisitPoint] = Field(min_length=2, max_length=600)
+
+
+class VisitStore(Store):
+    route_distance_m: float
 
 
 class ComparisonItem(BaseModel):

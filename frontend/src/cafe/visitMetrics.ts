@@ -1,4 +1,4 @@
-import { metricValue, type Concern } from '../cafeMetrics';
+import { metricValue, usableMonthlyRent, type Concern } from '../cafeMetrics';
 import type { Bin, MarketArea, Rental } from '../types';
 
 const storageKey = 'data-tada:visit-rentals:v1';
@@ -27,6 +27,14 @@ export function writeSavedRentals(saved: SavedRentals) {
 }
 
 type VisitMetrics = Record<Concern, number | null>;
+export type VisitBudget = { rent: number | null; deposit: number | null };
+
+export function rentalBudgetValues(rental: Rental): VisitBudget {
+  return {
+    rent: usableMonthlyRent(rental.monthly_rent_krw) ? rental.monthly_rent_krw / 10_000 : null,
+    deposit: rental.deposit_krw != null && rental.deposit_krw >= 0 ? rental.deposit_krw / 10_000 : null,
+  };
+}
 
 export function visitMetrics(area: MarketArea | undefined, quarter: string, cafes: number | undefined): VisitMetrics {
   return { sales: metricValue('sales', area, quarter), demand: metricValue('demand', area, quarter), competition: cafes ?? null };

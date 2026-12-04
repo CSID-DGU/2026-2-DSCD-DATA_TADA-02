@@ -7,8 +7,9 @@ from .annual_outlook import calibrate, outlook
 from .db import Database
 from .schemas import (
     Area, ComparisonItem, ComparisonResponse, CurrentMetrics, DetailResponse,
-    MarketArea, MarketOverviewResponse, Metadata, Observation, QueryContext, Store,
+    MarketArea, MarketOverviewResponse, Metadata, Observation, QueryContext, Store, VisitStore, VisitStoresRequest,
 )
+from .visit_geometry import RENTAL_RADIUS_M, ROUTE_RADIUS_M, InvalidVisitPath, VisitFootprint
 
 
 def divide(value: float | None, denominator: float | None) -> float | None:
@@ -179,3 +180,28 @@ class AnalysisService:
 
     def brand_menu(self, store_id: str):
         return self.db.remote.brand_menu(store_id) if self.db.remote else []
+
+    def visit_stores(self, code: str, quarter: str, query: VisitStoresRequest):
+        self.area(code)
+        try:
+            if self.db.remote:
+                result = self.db.remote.visit_candidates(code, query.listing_id, query.path)
+                if result is None:
+                    raise HTTPException(404, "이 상권의 기준 매물을 찾을 수 없습니다.")
+                footprint, raw_stores = result
+                stores = [Store.model_validate(item) for item in raw_stores]
+            else:
+                detail = self.detail(code, quarter)
+                listing = next((r for r in detail.rentals if r.id == query.listing_id), None)
+                if listing is None:
+                    raise HTTPException(404, "이 상권의 기준 매물을 찾을 수 없습니다.")
+                footprint, stores = VisitFootprint(listing.latitude, listing.longitude, query.path), detail.stores
+        except InvalidVisitPath as error:
+            raise HTTPException(422, "선택한 매물과 연결되는 도보 경로를 다시 불러와 주세요.") from error
+        results = []
+        for store in stores:
+            from_rental, from_route = footprint.distances(store.latitude, store.longitude)
+            if from_rental <= RENTAL_RADIUS_M or from_route <= ROUTE_RADIUS_M:
+                data = store.model_dump(exclude={"distance_m"})
+                results.append(VisitStore(**data, distance_m=round(from_rental, 1), route_distance_m=round(from_route, 1)))
+        return sorted(results, key=lambda store: (store.route_distance_m, store.distance_m, store.id))

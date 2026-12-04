@@ -1,44 +1,42 @@
 import { useEffect, useMemo, useState } from 'react';
 import { measure } from '../cafeMetrics';
 import type { Rental } from '../types';
+import { visitDistance, type Position, type WalkPath } from './visitGeometry';
 
-type Position = { latitude: number; longitude: number };
 export type WalkOrigin = Position & { id: string; name: string; type: 'station' | 'exit' };
-export type WalkRoute = { points: [number, number][]; meters: number; seconds: number };
+export type WalkRoute = { points: WalkPath; meters: number; seconds: number };
 
-const maxExitDistance = 800;
 const maxStationDistance = 2_000;
 const successCache = new Map<string, WalkRoute>();
 let nextRouteRequest = 0;
-
-function straightDistance(start: Position, end: Position) {
-  const radians = Math.PI / 180;
-  const lat = (end.latitude - start.latitude) * radians;
-  const lon = (end.longitude - start.longitude) * radians;
-  const chord = Math.sin(lat / 2) ** 2
-    + Math.cos(start.latitude * radians) * Math.cos(end.latitude * radians) * Math.sin(lon / 2) ** 2;
-  return 12_742_000 * Math.asin(Math.sqrt(Math.min(1, chord)));
-}
 
 async function loadOrigins(end: Position) {
   const { default: snapshot } = await import('./seoul-visit-transit.json');
   const candidates = snapshot.points.map(([id, name, lat, lon, type]) => ({
     id: String(id), name: String(name), latitude: Number(lat), longitude: Number(lon),
     type: type === 'exit' ? 'exit' as const : 'station' as const,
-  })).map(point => ({ ...point, distance: straightDistance(point, end) }))
+  })).map(point => ({ ...point, distance: visitDistance(point, end) }))
+    .filter(point => point.distance <= maxStationDistance)
     .sort((a, b) => a.distance - b.distance);
-  const exits = candidates.filter(point => point.type === 'exit' && point.distance <= maxExitDistance).slice(0, 4);
-  const stations = [...new Map(candidates.filter(point => point.type === 'station' && point.distance <= maxStationDistance)
-    .reverse().map(point => [point.name, point])).values()].sort((a, b) => a.distance - b.distance).slice(0, 2);
-  return [...exits, ...stations];
+  const byStation = new Map<string, typeof candidates[number]>();
+  for (const point of candidates) {
+    const station = point.type === 'station' ? point.name
+      : point.name.match(/^(.+역) (?:[\dA-Za-z-]+번 출구|출입구)$/)?.[1];
+    if (!station) continue;
+    const existing = byStation.get(station);
+    if (!existing || existing.type === 'station' && point.type === 'exit') byStation.set(station, point);
+  }
+  return [...byStation.values()].sort((a, b) => a.distance - b.distance).slice(0, 3);
 }
 
 async function fetchWalk(start: WalkOrigin, end: Position, signal: AbortSignal): Promise<WalkRoute> {
   const segment = [start, end].map(point => `${point.longitude},${point.latitude}`).join(';');
   const cached = successCache.get(segment);
   if (cached) return cached;
-  if (Date.now() < nextRouteRequest) throw new Error('잠시 후 도보 경로를 다시 요청해 주세요.');
-  nextRouteRequest = Date.now() + 1_000;
+  const requestAt = Math.max(Date.now(), nextRouteRequest);
+  nextRouteRequest = requestAt + 1_000;
+  if (requestAt > Date.now()) await new Promise(resolve => setTimeout(resolve, requestAt - Date.now()));
+  signal.throwIfAborted();
   const query = 'geometries=geojson&overview=full&generate_hints=false';
   const response = await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/driving/${segment}?${query}`, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
@@ -108,7 +106,7 @@ export function VisitWalk({ rental, onOrigin, onRoute }: {
         setLoadError(false); setAttempt(value => value + 1);
       }}>다시 시도</button></p>
       : !choices ? <p role="status">가까운 역과 출입구를 찾고 있어요.</p>
-      : !origin ? <p className="muted">등록된 출입구 800m, 역 중심 2km 안에서 출발점을 찾지 못했어요.</p>
+      : !origin ? <p className="muted">매물 2km 안에서 출발점을 찾지 못했어요.</p>
       : <>
         <label className="visit-origin">출발점 <select value={origin.id} onChange={event => {
           request?.abort();
@@ -125,7 +123,7 @@ export function VisitWalk({ rental, onOrigin, onRoute }: {
         </div>
         {route && <p className="visit-walk-result" role="status">도보 {measure(Math.round(route.meters), 'm')} / 약 {Math.max(1, Math.round(route.seconds / 60))}분</p>}
         {failure && <p role="alert" className="notice alert">{failure}</p>}
-        <p className="muted small">출입구와 역 중심은 각각 매물까지의 직선거리 순이에요. 도보 경로의 도착점은 광고에 등록된 위치예요.</p>
+        <p className="muted small">역마다 매물에 가장 가까운 등록 출구를 골랐어요. 출구 위치가 확인되지 않은 역은 역 중심을 사용해요.</p>
       </>}
     {!rental.is_demo && <p className="visit-map-source small">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>

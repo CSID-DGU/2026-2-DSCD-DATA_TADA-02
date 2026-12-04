@@ -20,7 +20,7 @@ from .explanations import ExplanationService
 from .schemas import (
     MAX_CANDIDATES, BrandMenuItem, CatalogResponse, ComparisonResponse, ConfigResponse,
     DetailResponse, ErrorResponse, HealthResponse, MarketOverviewResponse, ReadyResponse,
-    ExplanationRequest, ExplanationResponse, QueryContext, Store,
+    ExplanationRequest, ExplanationResponse, QueryContext, Store, VisitStore, VisitStoresRequest,
 )
 from .telemetry import Metrics, event, request_id_var, span
 
@@ -161,6 +161,10 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
     def nearby(area_code: str, listing_id: str = Query(min_length=1, max_length=80),
                radius_m: Radius = Radius.medium, quarter: Quarter = "2026Q2", service=Depends(analysis)):
         return service.nearby(area_code, quarter, listing_id, radius_m)
+
+    @app.post("/api/v1/areas/{area_code}/visit-stores", response_model=list[VisitStore], tags=["analysis"])
+    def visit_stores(area_code: str, query: VisitStoresRequest, quarter: Quarter = "2026Q2", service=Depends(analysis)):
+        return service.visit_stores(area_code, quarter, query)
 
     @app.get("/api/v1/cafes/{store_id}/brand-menu", response_model=list[BrandMenuItem], tags=["analysis"])
     def cafe_brand_menu(store_id: str, service=Depends(analysis)):
