@@ -135,13 +135,14 @@ export function RentalVisits({ rentals, areas, market, marketPending, quarter, c
   </div>;
 }
 
-function Peak({ label, bins }: { label: string; bins?: Bin[] }) {
+function Peak({ label, bins, status }: { label: string; bins?: Bin[]; status?: string }) {
   const peak = mostCommon(bins);
-  return <div><dt>{label}</dt><dd>{peak.length ? peak.map(bin => `${bin.label}${bin.share_pct == null ? '' : ` ${measure(bin.share_pct, '')}%`}`).join(', ')
-    : '자료 없음'}</dd></div>;
+  const value = peak.length ? peak.map(bin => `${bin.label}${bin.share_pct == null ? '' : ` ${measure(bin.share_pct, '')}%`}`).join(', ')
+    : '자료 없음';
+  return <div><dt>{label}</dt><dd>{status ?? value}</dd></div>;
 }
 
-function SalesEvidence({ detail, rental, quarter }: { detail?: Detail; rental: Rental; quarter: string }) {
+function SalesEvidence({ detail, rental, quarter, status }: { detail?: Detail; rental: Rental; quarter: string; status?: string }) {
   const monthly = metricValue('sales', detail?.current, quarter);
   const rent = usableMonthlyRent(rental.monthly_rent_krw) ? rental.monthly_rent_krw : null;
   const rentRatio = (sales: number | null) => rent != null && sales != null && sales > 0
@@ -154,7 +155,7 @@ function SalesEvidence({ detail, rental, quarter }: { detail?: Detail; rental: R
   return <>
     <h4>매출이 달라질 때 월세 부담을 비교해요</h4>
     <dl className="visit-facts">
-      <div><dt>상권 카페 한 곳 월평균 매출</dt><dd>{measure(monthly, '만 원')}</dd></div>
+      <div><dt>상권 카페 한 곳 월평균 매출</dt><dd>{status ?? measure(monthly, '만 원')}</dd></div>
       <div><dt>광고 월세</dt><dd>{listingRent(rental.monthly_rent_krw)}</dd></div>
       {rent != null && monthly != null && monthly > 0 && <div><dt>상권 평균 매출 대비 광고 월세</dt><dd>{rentRatio(monthly)}</dd></div>}
     </dl>
@@ -175,8 +176,9 @@ function SalesEvidence({ detail, rental, quarter }: { detail?: Detail; rental: R
   </>;
 }
 
-function VisitGuide({ concern, rank, detail, stores, rental, area, quarter, onShowStore, onRoute }: {
+function VisitGuide({ concern, rank, detail, detailStatus, stores, storesStatus, rental, area, quarter, onShowStore, onRoute }: {
   concern: Concern; rank: number; detail?: Detail; stores?: Store[]; rental: Rental; area: Area; quarter: string;
+  detailStatus?: string; storesStatus?: string;
   onShowStore: (id: string) => void; onRoute: (route: ObservationRoute | undefined) => void;
 }) {
   const current = detail?.current;
@@ -184,13 +186,15 @@ function VisitGuide({ concern, rank, detail, stores, rental, area, quarter, onSh
   const nearest = stores?.[0];
   return <section className="panel visit-guide">
     <h3><small>{rank}순위</small>{' '}{LABELS[concern]}</h3>
-    {concern === 'sales' && <SalesEvidence detail={detail} rental={rental} quarter={quarter} />}
+    {concern === 'sales' && <SalesEvidence detail={detail} rental={rental} quarter={quarter} status={detailStatus} />}
     {concern === 'demand' && <>
       <h4>결제가 많은 시간대에 매물 앞을 살펴봐요</h4>
       <p className="muted small">{area.name} 상권 카페의 {quarterLabel(quarter)} 결제 통계예요. 요일, 시간대, 연령대는 각각 비중이 가장 큰 구간을 표시해요.</p>
       <dl className="visit-facts">
-        <div><dt>카페 한 곳 하루 평균 결제</dt><dd>{measure(metricValue('demand', current, quarter), '건')}</dd></div>
-        <Peak label="요일별" bins={tx?.weekday} /><Peak label="시간대별" bins={tx?.time} /><Peak label="연령대별" bins={tx?.age} />
+        <div><dt>카페 한 곳 하루 평균 결제</dt><dd>{detailStatus ?? measure(metricValue('demand', current, quarter), '건')}</dd></div>
+        <Peak label="요일별" bins={tx?.weekday} status={detailStatus} />
+        <Peak label="시간대별" bins={tx?.time} status={detailStatus} />
+        <Peak label="연령대별" bins={tx?.age} status={detailStatus} />
       </dl>
       <p>{mostCommon(tx?.time).length > 0 && '결제 비중이 높은 시간대에 가 보세요. '}
         매물 입구에서 사람들이 어느 방향에서 오는지 보고, 매물 앞을 지나는 사람과 주변 카페에 들어가는 사람을 따로 세어 보세요.</p>
@@ -198,9 +202,9 @@ function VisitGuide({ concern, rank, detail, stores, rental, area, quarter, onSh
     </>}
     {concern === 'competition' && <>
       <h4>매물 바로 주변에 어떤 카페가 있는지 살펴봐요</h4>
-      {stores && <dl className="visit-facts">
-        <div><dt>매물 반경 {VISIT_RENTAL_RADIUS}m에서 위치가 확인된 카페</dt><dd>{measure(stores.length, '곳')}</dd></div>
-      </dl>}
+      <dl className="visit-facts">
+        <div><dt>매물 반경 {VISIT_RENTAL_RADIUS}m에서 위치가 확인된 카페</dt><dd>{storesStatus ?? measure(stores?.length, '곳')}</dd></div>
+      </dl>
       {nearest ? <>
         <p>가장 가까운 카페는 <button type="button" className="link visit-inline-store" onClick={() => onShowStore(nearest.id)}
           aria-label={`${nearest.name} 지도에서 보기`}>{nearest.name}</button>
@@ -239,6 +243,10 @@ export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport
   }, [rental, quarter, attempt, showNearbyStores]);
   const stores = showNearbyStores ? data.stores : undefined;
   const storesFailed = showNearbyStores && data.storesFailed;
+  const detailPending = !data.detail && !data.detailFailed;
+  const storesPending = showNearbyStores && !stores && !storesFailed;
+  const detailStatus = data.detail ? undefined : detailPending ? '불러오는 중' : '불러오지 못함';
+  const storesStatus = stores ? undefined : storesPending ? '불러오는 중' : '불러오지 못함';
   const activeRoute = concerns.includes('demand') ? observation : undefined;
   const showStore = (id: string) => {
     setSelectedStore(id);
@@ -264,7 +272,7 @@ export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport
     {unavailable && <p className="notice alert" role="status">현재 상권 목록에서 광고를 찾을 수 없어 저장 당시 위치와 임대 조건을 표시해요.</p>}
     <div className="visit-layout visit-layout-guide">
       <div className="visit-guide-column">
-        {(!data.detail && !data.detailFailed || showNearbyStores && !stores && !storesFailed) &&
+        {(detailPending || storesPending) &&
           <p className="muted small" role="status">답사 자료를 불러오고 있어요.</p>}
         {(data.detailFailed || storesFailed) && <p className="notice alert" role="alert">
           {data.detailFailed ? '상권 통계' : ''}{data.detailFailed && storesFailed ? '와 ' : ''}{storesFailed ? '주변 카페' : ''} 자료를 불러오지 못했어요.
@@ -273,7 +281,8 @@ export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport
             setAttempt(value => value + 1);
           }}>다시 시도</button></p>}
         {concerns.map((concern, index) => <VisitGuide key={concern} concern={concern} rank={index + 1}
-          detail={data.detail} stores={stores} area={area} rental={rental} quarter={quarter}
+          detail={data.detail} detailStatus={detailStatus} stores={stores} storesStatus={storesStatus}
+          area={area} rental={rental} quarter={quarter}
           onShowStore={showStore} onRoute={setObservation} />)}
       </div>
       <div className="visit-map-column">
