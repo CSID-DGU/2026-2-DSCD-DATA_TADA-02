@@ -146,14 +146,19 @@ function SalesEvidence({ detail, rental, quarter }: { detail?: Detail; rental: R
   const rent = usableMonthlyRent(rental.monthly_rent_krw) ? rental.monthly_rent_krw : null;
   const ratio = rent != null && monthly != null && monthly > 0 ? rent / (monthly * 10_000) * 100 : null;
   return <>
-    <h4>매달 내야 할 임대 비용을 확인해요</h4>
+    <h4>비슷한 카페에서 주문이 얼마나 이어지는지 살펴봐요</h4>
     <dl className="visit-facts">
       <div><dt>상권 카페 한 곳 월평균 매출</dt><dd>{measure(monthly, '만 원')}</dd></div>
       <div><dt>광고 월세</dt><dd>{listingRent(rental.monthly_rent_krw)}</dd></div>
       {ratio != null && <div><dt>상권 평균 매출 대비 월세</dt><dd>{measure(ratio, '')}%</dd></div>}
     </dl>
-    {monthly != null && <p className="muted small">매출은 {quarterLabel(quarter)} 상권 통계예요.</p>}
-    <p>중개인에게 월세에 부가세가 포함되는지, 관리비는 매달 얼마인지 물어보세요. 권리금이 있다면 계약할 때 내는 금액도 확인해 보세요.</p>
+    {monthly != null && <p className="muted small">월평균 매출은 {quarterLabel(quarter)} 상권의 카페를 기준으로 집계한 참고값이에요.</p>}
+    <p>내가 영업하려는 시간에 같은 골목의 운영 형태가 비슷한 카페를 찾아보세요.
+      {' '}30분 동안 보이는 주문 건수를 세고, 포장과 매장 이용이 어느 쪽에 더 많은지 살펴보세요.
+      {' '}주문이 몰리거나 끊기는 시간도 적어 보세요.</p>
+    {rental.is_transfer && <p>기존 카페를 인수한다면 운영자에게 월별 매출과 영업일수를 확인할 수 있는 자료를 요청해 보세요.</p>}
+    <p>임대 비용도 확인해 보세요. 중개인에게 월세에 부가세가 포함되는지, 관리비는 매달 얼마인지 물어보세요.
+      {' '}권리금이 있다면 계약할 때 내는 금액도 확인해 보세요.</p>
   </>;
 }
 
