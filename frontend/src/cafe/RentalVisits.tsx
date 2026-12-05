@@ -135,11 +135,52 @@ export function RentalVisits({ rentals, areas, market, marketPending, quarter, c
   </div>;
 }
 
-function Peak({ label, bins, status }: { label: string; bins?: Bin[]; status?: string }) {
-  const peak = mostCommon(bins);
-  const value = peak.length ? peak.map(bin => `${bin.label}${bin.share_pct == null ? '' : ` ${measure(bin.share_pct, '')}%`}`).join(', ')
-    : '자료 없음';
+function Peak({ label, bins, status, daily = false }: { label: string; bins: Bin[]; status?: string; daily?: boolean }) {
+  const value = bins.map(bin => {
+    if (daily) return `${bin.label}요일 ${measure(bin.value, '건')}`;
+    return bin.share_pct == null ? bin.label : `${bin.label} ${measure(bin.share_pct, '')}%`;
+  }).join(', ') || '자료 없음';
   return <div><dt>{label}</dt><dd>{status ?? value}</dd></div>;
+}
+
+const TIME_OBSERVATIONS: Record<string, string> = {
+  '00~06시': '늦게까지 운영하는 가게나 이른 첫차를 오가는 사람이 있을 수 있어요. 문을 연 카페가 있는지, 밤이나 새벽에도 매물 앞길을 이용하는지 살펴보세요.',
+  '06~11시': '출근이나 등교 중 커피를 사 가는 손님이 있을 수 있어요. 사람들이 매물 쪽 인도로 걷는지, 가까운 카페에서 음료를 사서 바로 나오는지 살펴보세요.',
+  '11~14시': '점심 식사 뒤 커피를 사러 나오는 사람이 있을 수 있어요. 근처 식당에서 나온 발길이 매물 앞까지 이어지는지, 주변 카페에 주문이 한꺼번에 들어오는지 살펴보세요.',
+  '14~17시': '하교나 오후 약속을 전후해 카페를 찾는 사람이 있을 수 있어요. 주변 카페에서 자리에 앉는 손님과 음료를 사서 나가는 손님 중 어느 쪽이 많은지 살펴보세요.',
+  '17~21시': '퇴근이나 하교, 저녁 약속 전후에 카페를 찾는 사람이 있을 수 있어요. 해 질 무렵에도 매물 앞까지 발길이 이어지는지 살펴보세요.',
+  '21~24시': '저녁 모임을 마치고 커피를 찾는 사람이 있을 수 있어요. 주변 카페가 몇 시까지 문을 열고 그때도 매물 앞 골목에 사람들이 오가는지 살펴보세요.',
+};
+
+function DemandEvidence({ detail, area, quarter, status }: { detail?: Detail; area: Area; quarter: string; status?: string }) {
+  const tx = detail?.demand.transactions;
+  const weekdays = mostCommon(tx?.weekday);
+  const times = mostCommon(tx?.time);
+  const ages = mostCommon(tx?.age);
+  const weekday = weekdays.length === 1 ? weekdays[0].label : undefined;
+  const time = times.length === 1 ? times[0].label : undefined;
+  const age = ages.length === 1 ? ages[0].label : undefined;
+  const visitSlot = [weekday && `${weekday}요일`, time].filter(Boolean).join(' ');
+  const otherDays = weekday && (weekday === '토' || weekday === '일' ? '평일' : '주말');
+
+  return <>
+    <h4>결제가 많은 시간대에 매물 앞을 살펴봐요</h4>
+    <p className="muted small">{area.name} 상권 카페의 {quarterLabel(quarter)} 결제 통계예요. 요일, 시간대, 연령대는 각각 따로 집계한 값이에요.</p>
+    <dl className="visit-facts">
+      <div><dt>카페 한 곳 하루 평균 결제</dt><dd>{status ?? measure(metricValue('demand', detail?.current, quarter), '건')}</dd></div>
+      <Peak label="일평균 결제가 가장 많은 요일" bins={weekdays} status={status} daily />
+      <Peak label="결제 비중이 가장 높은 시간대" bins={times} status={status} />
+      <Peak label="결제 비중이 가장 높은 연령대" bins={ages} status={status} />
+    </dl>
+    {!status && <>
+      {visitSlot && <p><strong>{visitSlot}</strong>에 먼저 가 보세요.</p>}
+      {times.length > 1 && <p>결제가 가장 많은 시간대가 여러 개예요. 표시된 시간대 중 갈 수 있는 때를 골라 보세요.</p>}
+      {time && TIME_OBSERVATIONS[time] && <p>{TIME_OBSERVATIONS[time]}</p>}
+      <p>매물 앞을 지나는 사람과 주변 카페에 들어가는 사람을 따로 살펴보세요.
+        {age && ` 연령대별 통계에서 비중이 가장 높았던 ${age}가 주변 카페 손님 중에도 많아 보이는지 확인해 보세요.`}</p>
+      {otherDays && <p>한 번 더 갈 수 있다면 {otherDays} 같은 시간대에도 들러 매물 앞 통행과 주변 카페 손님이 얼마나 달라지는지 비교해 보세요.</p>}
+    </>}
+  </>;
 }
 
 function SalesEvidence({ detail, rental, quarter, status }: { detail?: Detail; rental: Rental; quarter: string; status?: string }) {
@@ -181,23 +222,12 @@ function VisitGuide({ concern, rank, detail, detailStatus, stores, storesStatus,
   detailStatus?: string; storesStatus?: string;
   onShowStore: (id: string) => void; onRoute: (route: ObservationRoute | undefined) => void;
 }) {
-  const current = detail?.current;
-  const tx = detail?.demand.transactions;
   const nearest = stores?.[0];
   return <section className="panel visit-guide">
     <h3><small>{rank}순위</small>{' '}{LABELS[concern]}</h3>
     {concern === 'sales' && <SalesEvidence detail={detail} rental={rental} quarter={quarter} status={detailStatus} />}
     {concern === 'demand' && <>
-      <h4>결제가 많은 시간대에 매물 앞을 살펴봐요</h4>
-      <p className="muted small">{area.name} 상권 카페의 {quarterLabel(quarter)} 결제 통계예요. 요일, 시간대, 연령대는 각각 비중이 가장 큰 구간을 표시해요.</p>
-      <dl className="visit-facts">
-        <div><dt>카페 한 곳 하루 평균 결제</dt><dd>{detailStatus ?? measure(metricValue('demand', current, quarter), '건')}</dd></div>
-        <Peak label="요일별" bins={tx?.weekday} status={detailStatus} />
-        <Peak label="시간대별" bins={tx?.time} status={detailStatus} />
-        <Peak label="연령대별" bins={tx?.age} status={detailStatus} />
-      </dl>
-      <p>{mostCommon(tx?.time).length > 0 && '결제 비중이 높은 시간대에 가 보세요. '}
-        매물 입구에서 사람들이 어느 방향에서 오는지 보고, 매물 앞을 지나는 사람과 주변 카페에 들어가는 사람을 따로 세어 보세요.</p>
+      <DemandEvidence detail={detail} area={area} quarter={quarter} status={detailStatus} />
       <VisitWalk rental={rental} onRoute={onRoute} />
     </>}
     {concern === 'competition' && <>
