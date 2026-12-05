@@ -186,9 +186,6 @@ export default function App() {
     <header className="topbar"><div className="topbar-inner">
       <button className="brand" onClick={() => go({ view: 'start' })}><AnalysisIcon name="pin" />카페 상권 비교 <small>DATA TADA</small></button>
       <span className="topbar-meta">{catalog.config.data_mode === 'demo' ? '개발용 가상 자료' : `${quarterLabel(quarter)} 서울시 상권 통계`}</span>
-      {picks.length >= 2 && route.concerns.length > 0 && view !== 'compare' && <button className="basket-button" onClick={() => go({ view: 'compare' })}>비교 결과 <b>{picks.length}</b></button>}
-      <button className="basket-button visit-basket" onClick={() => go({ view: 'visits' })}
-        aria-current={view === 'visits' || view === 'visit' ? 'page' : undefined}>답사 후보 <b>{savedRentals.length}</b></button>
     </div></header>
     <main id="main" className="page" tabIndex={-1}>
       {notice && <div className="notice toast" role="alert">{notice}<button className="link" onClick={() => setNotice('')}>닫기</button></div>}

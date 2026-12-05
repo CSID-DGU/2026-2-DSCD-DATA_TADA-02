@@ -394,34 +394,6 @@ button[aria-pressed=true]:not(.chip,.concern-card,.rental-name,.link) {
   color: var(--grey-500);
 }
 
-.basket-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--grey-900);
-  color: #fff;
-  font-size: 14px;
-}
-
-.basket-button:hover:not(:disabled) {
-  background: var(--grey-800);
-}
-
-.basket-button b {
-  display: grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: var(--blue-500);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
 .page {
   max-width: 1120px;
   margin: auto;
@@ -1117,10 +1089,6 @@ button[aria-pressed=true]:not(.chip,.concern-card,.rental-name,.link) {
 
   .topbar-meta,.brand small {
     display: none;
-  }
-
-  .basket-button {
-    margin-left: auto;
   }
 
   .hero {
@@ -2474,8 +2442,6 @@ th.active-col .sort-btn b {
 
 .rental-actions-bar .sub-tabs { margin: 0; }
 .rental-card-actions button[aria-pressed="true"] { background: var(--blue-50); color: #164680; }
-.visit-basket { margin-left: 0; }
-.visit-basket[aria-current] { box-shadow: inset 0 0 0 1px var(--blue-600); }
 
 .rental-visits { max-width: 1120px; margin: 0 auto; }
 .visit-heading { margin: 18px 0 26px; }
@@ -2564,9 +2530,6 @@ th.active-col .sort-btn b {
   .visit-layout { grid-template-columns: minmax(0, 1fr); }
   .visit-list-map { position: static; }
   .visit-layout-guide .visit-map-column { grid-row: 1; }
-  .topbar-inner:has(.visit-basket) { flex-wrap: wrap; gap: 6px 10px; }
-  .topbar-inner:has(.visit-basket) .brand { gap: 4px; font-size: 15px; }
-  .topbar-inner:has(.visit-basket) .basket-button { padding-inline: 8px; font-size: 12px; }
 }
 
 @media (max-width: 460px) {
