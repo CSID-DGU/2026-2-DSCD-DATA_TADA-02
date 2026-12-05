@@ -13,6 +13,7 @@ import type { Area, Config, MarketArea, MarketOverview, Rental } from './types';
 
 const FALLBACK_QUARTER = '2026Q2';
 const NO_RENTALS: Rental[] = [];
+const DEFAULT_VISIT_BUDGET: VisitBudget = { rent: null, deposit: null };
 const VIEWS = ['start', 'concerns', 'pick', 'compare', 'report', 'visits', 'visit'] as const;
 const SECTIONS: ReportSection[] = ['overview', ...CONCERNS, 'rent'];
 type View = typeof VIEWS[number];
@@ -95,9 +96,8 @@ export default function App() {
   const [marketAttempt, setMarketAttempt] = useState(0);
   const [notice, setNotice] = useState('');
   const [savedByMode, setSavedByMode] = useState(readSavedRentals);
-  const [visitBudget, setVisitBudget] = useState<VisitBudget>({ rent: null, deposit: null });
+  const [visitBudget, setVisitBudget] = useState(DEFAULT_VISIT_BUDGET);
   const dataMode = catalog?.config.data_mode ?? '';
-  const savedRentals = savedByMode[dataMode] ?? NO_RENTALS;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -140,6 +140,26 @@ export default function App() {
   if (view === 'compare' && picks.length < 2) view = 'pick';
   if ((view === 'pick' || view === 'compare') && !route.concerns.length) view = 'concerns';
 
+  const isReportRoute = view === 'report' || view === 'visits' || view === 'visit';
+  const visitAreas = isReportRoute && reportArea && !picks.includes(reportArea.code) ? [reportArea.code] : picks;
+  const visitScope = [...visitAreas].sort().join(',');
+  const hasVisitScope = view === 'pick' || visitAreas.length > 0;
+  const saved = savedByMode[dataMode];
+  const isCurrentVisitScope = saved?.scope === visitScope;
+  const savedRentals = useMemo(() => {
+    if (!saved || saved.scope !== visitScope) return NO_RENTALS;
+    const areaCodes = visitScope.split(',');
+    return saved.rentals.filter(rental => areaCodes.includes(rental.area_code));
+  }, [saved, visitScope]);
+
+  useEffect(() => {
+    if (!dataMode || !hasVisitScope || isCurrentVisitScope) return;
+    const next = { ...savedByMode, [dataMode]: { scope: visitScope, rentals: NO_RENTALS } };
+    setSavedByMode(next);
+    setVisitBudget(DEFAULT_VISIT_BUDGET);
+    writeSavedRentals(next);
+  }, [dataMode, hasVisitScope, isCurrentVisitScope, savedByMode, visitScope]);
+
   function go(changes: Partial<Route>, replace = false) {
     const next = { ...route, picks, ...changes };
     const params = new URLSearchParams({ v: next.view });
@@ -169,8 +189,8 @@ export default function App() {
 
   function toggleRental(rental: Rental) {
     const exists = savedRentals.some(item => item.id === rental.id);
-    const next = { ...savedByMode, [dataMode]: exists
-      ? savedRentals.filter(item => item.id !== rental.id) : [...savedRentals, rental] };
+    const next = { ...savedByMode, [dataMode]: { scope: visitScope, rentals: exists
+      ? savedRentals.filter(item => item.id !== rental.id) : [...savedRentals, rental] } };
     setSavedByMode(next);
     if (!writeSavedRentals(next)) setNotice('브라우저 저장소에 접근할 수 없어 이번 탭에서만 답사 후보를 유지해요.');
   }
@@ -206,12 +226,12 @@ export default function App() {
             onSwitch={code => go({ code }, true)} onSection={section => go({ section }, true)}
             savedRentals={savedRentals} onToggleRental={toggleRental} onVisits={() => go({ view: 'visits' })} />
         : <div className="panel empty"><h2>상권을 찾을 수 없어요</h2><button onClick={() => go({ view: 'pick' })}>후보 고르기</button></div>)}
-      {view === 'visits' && <RentalVisits rentals={savedRentals} areas={byArea} market={marketByCode} quarter={quarter}
+      {view === 'visits' && <RentalVisits key={visitScope} rentals={savedRentals} areas={byArea} market={marketByCode} quarter={quarter}
         concerns={route.concerns} onRemove={toggleRental}
-        budget={visitBudget} onBudget={setVisitBudget} marketPending={!market && !marketError}
+        budget={isCurrentVisitScope ? visitBudget : DEFAULT_VISIT_BUDGET} onBudget={setVisitBudget} marketPending={!market && !marketError}
         onOpen={rental => go({ view: 'visit', rental: rental.id })}
         onBack={() => go(reportArea ? { view: 'report', section: 'rent' } : { view: 'pick' })} />}
-      {view === 'visit' && <RentalVisit key={route.rental} rental={savedRentals.find(rental => rental.id === route.rental)}
+      {view === 'visit' && <RentalVisit key={`${visitScope}:${route.rental}`} rental={savedRentals.find(rental => rental.id === route.rental)}
         areas={byArea} quarter={quarter} concerns={route.concerns} onBack={() => go({ view: 'visits' })}
         onReport={code => go({ view: 'report', code, section: 'rent' })} />}
     </main>

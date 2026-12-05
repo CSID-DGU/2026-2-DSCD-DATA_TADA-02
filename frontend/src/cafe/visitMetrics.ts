@@ -1,17 +1,19 @@
 import { metricValue, usableMonthlyRent, type Concern } from '../cafeMetrics';
 import type { Bin, MarketArea, Rental } from '../types';
 
-const storageKey = 'data-tada:visit-rentals:v1';
-type SavedRentals = Record<string, Rental[]>;
+const storageKey = 'data-tada:visit-rentals:v2';
+type SavedRentals = Record<string, { scope: string; rentals: Rental[] }>;
 
 export function readSavedRentals(): SavedRentals {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as SavedRentals;
-    return Object.fromEntries(['demo', 'supabase'].flatMap(mode => Array.isArray(saved?.[mode])
-      ? [[mode, saved[mode].filter(rental => rental && typeof rental.id === 'string'
-        && typeof rental.area_code === 'string' && typeof rental.title === 'string'
-        && Number.isFinite(rental.latitude) && Number.isFinite(rental.longitude))]]
-      : []));
+    return Object.fromEntries(['demo', 'supabase'].flatMap(mode => {
+      const entry = saved?.[mode];
+      if (typeof entry?.scope !== 'string' || !Array.isArray(entry.rentals)) return [];
+      return [[mode, { scope: entry.scope, rentals: entry.rentals.filter(rental => rental
+        && typeof rental.id === 'string' && typeof rental.area_code === 'string' && typeof rental.title === 'string'
+        && Number.isFinite(rental.latitude) && Number.isFinite(rental.longitude)) }]];
+    }));
   } catch {
     return {};
   }
