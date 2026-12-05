@@ -2498,11 +2498,9 @@ th.active-col .sort-btn b {
 .visit-guide h3 small { padding: 3px 7px; border-radius: 6px; background: var(--blue-50); color: #174480; font-size: 13px; }
 .visit-guide h4 { margin: 0 0 9px; font-size: 16px; }
 .visit-guide p { margin: 8px 0 0; line-height: 1.6; }
-.visit-cost-check { margin-top: 12px; }
-.visit-cost-inputs { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.visit-cost-check label { display: grid; gap: 4px; margin-top: 8px; }
-.visit-cost-check input { width: min(100%, 210px); }
-.visit-cost-check output { display: block; margin-top: 8px; }
+.visit-sales-history { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13px; }
+.visit-sales-history caption { margin-bottom: 6px; text-align: left; font-weight: 700; }
+.visit-sales-history th, .visit-sales-history td { padding: 6px; border-bottom: 1px solid var(--grey-200); text-align: left; }
 .visit-walk { border-top: 1px solid var(--grey-200); margin-top: 16px; padding-top: 14px; }
 .visit-origin { display: grid; gap: 6px; font-size: 14px; }
 .visit-origin select { width: 100%; min-width: 0; text-overflow: ellipsis; }

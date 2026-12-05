@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
-import { CONCERNS, METRICS, measure, metricValue, money, quarterLabel, usableMonthlyRent, type Concern } from '../cafeMetrics';
+import { CONCERNS, METRICS, measure, metricValue, money, offsetQuarter, quarterLabel, usableMonthlyRent, type Concern } from '../cafeMetrics';
 import { LocationMap } from '../Maps';
 import type { Area, Bin, Detail, MarketArea, Rental, Store } from '../types';
 import { byVisitPriority, mostCommon, rentalBudgetValues, visitMetrics, type VisitBudget } from './visitMetrics';
@@ -142,45 +142,36 @@ function Peak({ label, bins }: { label: string; bins?: Bin[] }) {
 }
 
 function SalesEvidence({ detail, rental, quarter }: { detail?: Detail; rental: Rental; quarter: string }) {
-  const [salesGoal, setSalesGoal] = useState('');
-  const [rentShare, setRentShare] = useState('');
   const monthly = metricValue('sales', detail?.current, quarter);
   const rent = usableMonthlyRent(rental.monthly_rent_krw) ? rental.monthly_rent_krw : null;
-  const average = monthly != null && monthly > 0 ? monthly : null;
-  const ratio = rent != null && average != null ? rent / (average * 10_000) * 100 : null;
-  const goal = Number(salesGoal);
-  const share = rentShare === '' ? NaN : Number(rentShare);
-  const cap = Number.isFinite(goal) && goal > 0 && share >= 0 && share <= 100
-    ? goal * (share / 100) : null;
-  const capLabel = cap == null ? null : `${cap.toLocaleString('ko-KR', { maximumFractionDigits: 4 })}만 원`;
+  const rentRatio = (sales: number | null) => rent != null && sales != null && sales > 0
+    ? `${measure(rent / (sales * 10_000) * 100, '')}%` : '자료 없음';
+  const history = [0, -1, -2, -3].map(offset => {
+    const period = offsetQuarter(quarter, offset);
+    const observed = detail?.observations.find(row => row.quarter === period);
+    return { period, sales: (offset === 0 ? monthly : null) ?? metricValue('sales', observed, period) };
+  });
   return <>
-    <h4>답사 전에 월 임대비 상한을 정해요</h4>
+    <h4>매출이 달라질 때 월세 부담을 비교해요</h4>
     <dl className="visit-facts">
       <div><dt>상권 카페 한 곳 월평균 매출</dt><dd>{measure(monthly, '만 원')}</dd></div>
       <div><dt>광고 월세</dt><dd>{listingRent(rental.monthly_rent_krw)}</dd></div>
-      {ratio != null && <div><dt>상권 평균 매출 대비 광고 월세</dt><dd>{measure(ratio, '')}%</dd></div>}
+      {rent != null && monthly != null && monthly > 0 && <div><dt>상권 평균 매출 대비 광고 월세</dt><dd>{rentRatio(monthly)}</dd></div>}
     </dl>
     {monthly != null && <p className="muted small">월평균 매출은 {quarterLabel(quarter)} 상권의 카페를 기준으로 집계한 참고값이에요.</p>}
-    <div className="visit-cost-check">
-      <p>내 월매출 목표와 그중 임대비로 쓸 수 있는 최대 비중을 입력해 보세요.</p>
-      <div className="visit-cost-inputs">
-        <label>내 월매출 목표 (만 원)
-          <input type="number" inputMode="decimal" min="0" step="any" value={salesGoal}
-            onChange={event => setSalesGoal(event.currentTarget.value)} />
-        </label>
-        <label>임대비 비중 상한 (%)
-          <input type="number" inputMode="decimal" min="0" max="100" step="any" value={rentShare}
-            onChange={event => setRentShare(event.currentTarget.value)} />
-        </label>
-      </div>
-      {capLabel != null && <output aria-live="polite">
-        월 임대비 상한 <strong>{capLabel}</strong>
-      </output>}
-      <p>답사할 때 중개인에게 {capLabel != null
-        ? `월세, 부가세, 관리비를 모두 더해 매달 ${capLabel} 안에 들어오는지`
-        : '월세, 부가세, 관리비 합계가 정해 둔 상한 안에 들어오는지'} 물어보세요.</p>
-    </div>
-    {rental.is_transfer && <p>기존 카페를 인수한다면 운영자에게 월별 매출과 영업일수를 확인할 수 있는 자료를 요청해 보세요.</p>}
+    {history.some(row => row.sales != null) && <>
+      <table className="visit-sales-history">
+        <caption>최근 4분기 상권 매출과 광고 월세 비율</caption>
+        <thead><tr><th scope="col">분기</th><th scope="col">카페 한 곳 월평균 매출</th><th scope="col">매출 대비 월세</th></tr></thead>
+        <tbody>{history.map(({ period, sales }) => <tr key={period}>
+          <th scope="row">{quarterLabel(period)}</th><td>{measure(sales, '만 원')}</td><td>{rentRatio(sales)}</td>
+        </tr>)}</tbody>
+      </table>
+      {rent != null && <p>각 분기의 상권 매출에 이 매물의 현재 광고 월세를 적용했어요.
+        {' '}답사 전에 매출이 낮았던 분기의 월세 비율을 확인해 보세요.</p>}
+    </>}
+    {rental.is_transfer && <p><strong>답사할 때</strong> 기존 운영자에게 월별 매출과 영업일수 자료를 요청해 보세요.
+      {' '}실제 매출이 상권 평균과 얼마나 차이 나는지 비교해 보세요.</p>}
   </>;
 }
 
