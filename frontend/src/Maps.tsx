@@ -6,7 +6,7 @@ import { OPEN_STREET_MAP } from './mapTiles';
 import { MIN_STORES } from './matching.mjs';
 import type { Area, Rental, Store } from './types';
 import type { WalkOrigin, WalkRoute } from './cafe/VisitWalk';
-import { VISIT_FACILITY_RADIUS, VISIT_ROUTE_RADIUS, type VisitFacility } from './cafe/visitGeometry';
+import type { VisitFacility } from './cafe/visitGeometry';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -165,7 +165,7 @@ const locationIcons = {
 };
 const facilityIcon = L.divIcon({ className: 'visit-facility-pin', html: '<span aria-hidden="true"></span>', iconSize: [22, 22], iconAnchor: [11, 11] });
 
-type VisitOverlay = { facilities: VisitFacility[]; active?: VisitFacility; cafes: Set<string>; onSelect: (id: string) => void };
+type VisitOverlay = { facilities: VisitFacility[]; active?: VisitFacility; onSelect: (id: string) => void };
 
 export function LocationMap({ area, rentals, stores, selectedRentalId, selectedStoreId, hovered, radius, onSelectRental, onSelectStore,
   demo, highlightArea = false, walkOrigin, walkRoute, visitOverlay }: {
@@ -213,31 +213,11 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
       }).addTo(layer).getBounds();
     }
 
-    if (walkRoute && visitOverlay) {
-      const corridor = L.polyline(walkRoute.points, {
-        color: '#7c3aed', opacity: .16, lineCap: 'round', interactive: false,
-      }).addTo(layer);
-      const sizeCorridor = () => {
-        const center = map.getCenter();
-        const meters = map.distance(center, map.containerPointToLatLng(map.latLngToContainerPoint(center).add([100, 0])));
-        if (meters > 0) corridor.setStyle({ weight: VISIT_ROUTE_RADIUS * 200 / meters });
-      };
-      sizeCorridor();
-      map.on('zoomend', sizeCorridor);
-    }
     const ring = radius && referenceRental ? L.circle([referenceRental.latitude, referenceRental.longitude], { radius, color: '#3182F6', dashArray: '7 6', fillOpacity: .07 }).addTo(layer) : null;
-    if (visitOverlay?.active) {
-      const facility = visitOverlay.active;
-      L.circle([facility.latitude, facility.longitude], {
-        radius: VISIT_FACILITY_RADIUS, color: '#08765b', weight: 2, fillColor: '#10b981', fillOpacity: .24,
-        interactive: false,
-      }).addTo(layer);
-    }
     const addMarker = (point: Pick<Rental, 'id' | 'latitude' | 'longitude'>, kind: LocationPoint['kind'], name: string, select: (id: string) => void) => {
       const marker = L.marker([point.latitude, point.longitude], { icon: locationIcons[kind], riseOnHover: true })
         .bindTooltip(escape(name), { direction: 'top', offset: [0, -26] }).on('click', () => select(point.id)).addTo(layer);
       marker.getElement()?.setAttribute('aria-label', `${kind === 'rental' ? '임대 매물' : '카페'} ${name}`);
-      marker.getElement()?.classList.toggle('visit-cafe-match', kind === 'store' && !!visitOverlay?.cafes.has(point.id));
       byKind[kind].set(point.id, marker);
     };
     for (const rental of rentals) {
@@ -267,7 +247,7 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
     if (walkRoute && selectedRental) {
       const bounds = L.latLngBounds(walkRoute.points).extend([selectedRental.latitude, selectedRental.longitude]);
       if (walkOrigin) bounds.extend([walkOrigin.latitude, walkOrigin.longitude]);
-      if (visitOverlay && ring) bounds.extend(ring.getBounds());
+      if (ring) bounds.extend(ring.getBounds());
       map.fitBounds(bounds, { padding: [42, 42], maxZoom: 19, animate: false });
     } else if (ring) {
       const bounds = ring.getBounds();
@@ -308,7 +288,7 @@ export function LocationMap({ area, rentals, stores, selectedRentalId, selectedS
   }, [selectedStore, selectedRental]);
   const mapCaption = boundary ? `파란 테두리는 ${area.name} 상권 경계예요.`
     : demo ? '개발용 예시 위치예요.'
-    : radius ? `파란 원은 매물 반경 ${radius}m${walkRoute ? ` / 보라색은 도보 경로와 양옆 ${VISIT_ROUTE_RADIUS}m` : ''}${visitOverlay?.active ? ` / 초록 원은 선택 시설 주변 ${VISIT_FACILITY_RADIUS}m` : ''}`
+    : radius ? `파란 원은 매물 반경 ${radius}m${walkRoute ? ' / 보라색 선은 답사 도보 경로' : ''}`
     : '공개 자료에서 확보한 위치예요.';
   return <div className="map-shell"><div ref={element} className="map-canvas detail-map" role="region" aria-label="임대 매물과 카페 지도" />
     <p className="map-caption">{mapCaption}</p>

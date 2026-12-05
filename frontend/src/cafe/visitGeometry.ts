@@ -4,7 +4,6 @@ export type VisitFacility = Position & { id: string; name: string; kind: string 
 
 export const VISIT_RENTAL_RADIUS = 100;
 export const VISIT_ROUTE_RADIUS = 50;
-export const VISIT_FACILITY_RADIUS = 50;
 const METERS_PER_LATITUDE = 111_195;
 
 function localCoordinates(reference: Position) {

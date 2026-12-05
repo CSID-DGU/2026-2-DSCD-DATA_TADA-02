@@ -5,9 +5,7 @@ import { MenuList } from '../LocationStores';
 import { LocationMap } from '../Maps';
 import type { Area, Bin, Detail, MarketArea, Rental, Store } from '../types';
 import { byVisitPriority, mostCommon, rentalBudgetValues, visitMetrics, type VisitBudget } from './visitMetrics';
-import {
-  facilitiesInVisit, visitDistance, VISIT_FACILITY_RADIUS, VISIT_RENTAL_RADIUS, VISIT_ROUTE_RADIUS, type VisitFacility,
-} from './visitGeometry';
+import { facilitiesInVisit, VISIT_RENTAL_RADIUS, type VisitFacility } from './visitGeometry';
 import { VisitWalk, type WalkOrigin, type WalkRoute } from './VisitWalk';
 
 const facilitySnapshotUrl = new URL('./seoul-visit-facilities.json', import.meta.url);
@@ -179,45 +177,47 @@ function SalesEvidence({ detail, rental, stores, quarter }: { detail?: Detail; r
   </>;
 }
 
-type FacilityMatch = { facility: VisitFacility; cafes: Store[] };
-
-function VisitGuide({ concern, rank, detail, stores, rental, area, quarter, origin, route, match, onShowFacility }: {
+function VisitGuide({ concern, rank, detail, stores, rental, area, quarter, origin, facility, onShowStore, onCompetition }: {
   concern: Concern; rank: number; detail?: Detail; stores?: Store[]; rental: Rental; area: Area; quarter: string; origin?: WalkOrigin;
-  route?: WalkRoute; match?: FacilityMatch; onShowFacility: (id: string) => void;
+  facility?: VisitFacility; onShowStore: (id: string) => void; onCompetition: () => void;
 }) {
   const current = detail?.current;
   const tx = detail?.demand.transactions;
-  const coverage = route ? `매물 ${VISIT_RENTAL_RADIUS}m와 도보 경로 양옆 ${VISIT_ROUTE_RADIUS}m` : `매물 반경 ${VISIT_RENTAL_RADIUS}m`;
+  const nearest = stores?.[0];
   return <section className="panel visit-guide">
     <h3><small>{rank}순위</small>{' '}{LABELS[concern]}</h3>
     {concern === 'sales' && <SalesEvidence detail={detail} rental={rental} stores={stores} quarter={quarter} />}
     {concern === 'demand' && <>
-      <h4>사람들이 매물 앞까지 오는 길을 걸어 봐요</h4>
+      <h4>결제가 많은 시간대에 매물 앞을 살펴봐요</h4>
       <p className="muted small">{area.name} 상권 카페의 {quarterLabel(quarter)} 결제 통계예요. 요일, 시간대, 연령대는 각각 비중이 가장 큰 구간을 표시해요.</p>
       <dl className="visit-facts">
         <div><dt>카페 한 곳 하루 평균 결제</dt><dd>{measure(metricValue('demand', current, quarter), '건')}</dd></div>
         <Peak label="요일별" bins={tx?.weekday} /><Peak label="시간대별" bins={tx?.time} /><Peak label="연령대별" bins={tx?.age} />
       </dl>
       <p>결제가 많았던 시간대를 답사 시간으로 삼아 {origin ? `${origin.name}에서 매물까지` : '매물 앞과 이어지는 길을'} 걸어 보세요.
-        {match && match.facility.id !== origin?.id && ` ${match.facility.name} 쪽에서 오는 사람이 매물 앞까지 이어지는지도 볼 수 있어요.`}
+        {facility && facility.id !== origin?.id && ` ${facility.name} 쪽에서 오는 사람이 매물 앞까지 이어지는지도 볼 수 있어요.`}
         {' '}길을 지나가는 사람과 카페에 들어가는 사람을 따로 세면 매물 앞에서 실제로 관찰한 흐름을 비교할 수 있어요.</p>
     </>}
     {concern === 'competition' && <>
-      <h4>시설에서 매물로 오는 길에 있는 카페를 살펴봐요</h4>
-      {stores && <p>{coverage} 안에서 위치가 확인된 카페는 {stores.length}곳이에요.</p>}
-      {match && stores && <p>
-        <button type="button" className="link visit-inline-facility" onClick={() => onShowFacility(match.facility.id)}>{match.facility.name} 지도에서 보기</button>
-        {match.cafes.length ? ` 시설 위치에서 ${VISIT_FACILITY_RADIUS}m 안에 ${match.cafes.slice(0, 2).map(cafe => cafe.name).join(', ')}${match.cafes.length > 2 ? ` 등 ${match.cafes.length}곳` : ''}이 있어요. 시설에서 매물로 걸을 때 이 카페가 같은 길에서 보이는지, 어느 방향에서 손님이 들어오는지 살펴보세요.`
-          : ` 시설 위치에서 ${VISIT_FACILITY_RADIUS}m 안에 지도에 표시된 카페가 없어요. 길 건너편이나 새로 문을 연 점포가 있는지 현장에서 살펴보세요.`}
-      </p>}
-      {!match && stores && <p>이 범위에서 지도에 등록된 주요 시설을 찾지 못했어요. 지도에 표시된 카페가 매물로 들어오는 길에 있는지 살펴보세요.</p>}
+      <h4>매물 바로 주변에 어떤 카페가 있는지 살펴봐요</h4>
+      {stores && <dl className="visit-facts">
+        <div><dt>매물 반경 {VISIT_RENTAL_RADIUS}m에서 위치가 확인된 카페</dt><dd>{measure(stores.length, '곳')}</dd></div>
+      </dl>}
+      {nearest ? <>
+        <p>가장 가까운 카페는 <button type="button" className="link visit-inline-store" onClick={() => onShowStore(nearest.id)}
+          aria-label={`${nearest.name} 지도에서 보기`}>{nearest.name}</button>
+          {nearest.distance_m != null && ` (매물에서 직선 약 ${measure(Math.round(nearest.distance_m), 'm')})`}예요.</p>
+        <p>매물 입구에 서서 주변 카페가 같은 골목에 있는지 먼저 보세요. 메뉴와 가격대가 내 계획과 비슷한 곳을 찾아 직접 비교해 보세요.</p>
+      </> : stores && <p>수집한 위치 자료에서 이 반경에 표시할 카페가 없어요. 현장에서 영업 중인 카페가 있는지 확인해 보세요.</p>}
+      <p className="visit-evidence">주변 카페가 적은 매물이라면 상권 전체의 매출 흐름도 함께 보세요.</p>
+      <button type="button" className="link visit-inline-store" onClick={onCompetition}>상권 카페 수와 매출 추이 보기</button>
     </>}
   </section>;
 }
 
-export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport }: {
+export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport, onCompetition }: {
   rental: Rental | undefined; areas: Map<string, Area>; quarter: string; concerns: Concern[];
-  onBack: () => void; onReport: (code: string) => void;
+  onBack: () => void; onReport: (code: string) => void; onCompetition: (code: string) => void;
 }) {
   const area = rental ? areas.get(rental.area_code) : undefined;
   const [data, setData] = useState<{ detail?: Detail; stores?: Store[]; detailFailed?: boolean; storesFailed?: boolean }>({});
@@ -228,7 +228,6 @@ export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport
   const [selectedFacility, setSelectedFacility] = useState('');
   const [facilities, setFacilities] = useState<VisitFacility[]>();
   const [facilitiesFailed, setFacilitiesFailed] = useState(false);
-  const [routeEvidence, setRouteEvidence] = useState<{ route: WalkRoute; stores?: Store[]; failed?: boolean }>();
   const rentals = useMemo(() => rental ? [rental] : [], [rental]);
 
   useEffect(() => {
@@ -258,38 +257,22 @@ export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport
     return () => controller.abort();
   }, [rental]);
 
-  useEffect(() => {
-    if (!rental || !route) return;
-    const controller = new AbortController();
-    const signal = controller.signal;
-    api<Store[]>(`/areas/${encodeURIComponent(rental.area_code)}/visit-stores?quarter=${encodeURIComponent(quarter)}`, {
-      method: 'POST', body: JSON.stringify({ listing_id: rental.id, path: route.points }), signal,
-    }).then(stores => { if (!signal.aborted) setRouteEvidence({ route, stores }); })
-      .catch(() => { if (!signal.aborted) setRouteEvidence({ route, failed: true }); });
-    return () => controller.abort();
-  }, [rental, route, quarter, attempt]);
-
   const onRoute = useCallback((next: WalkRoute | undefined) => {
-    setRoute(next); setRouteEvidence(undefined); setSelectedFacility(''); setSelectedStore('');
+    setRoute(next); setSelectedFacility('');
   }, []);
-  const routeResult = route === routeEvidence?.route ? routeEvidence : undefined;
-  const stores = routeResult?.stores ?? data.stores;
+  const stores = data.stores;
   const mapFacilities = useMemo(() => {
     if (!rental || rental.is_demo) return EMPTY_FACILITIES;
     const station = origin ? [{ ...origin, kind: origin.type === 'exit' ? '지하철 출구' : '지하철역' }] : [];
     return facilitiesInVisit([...station, ...(facilities ?? EMPTY_FACILITIES)], rental, route?.points);
   }, [rental, origin, facilities, route]);
-  const matches = useMemo(() => mapFacilities.map(facility => ({
-    facility, cafes: (stores ?? EMPTY_STORES).filter(store => visitDistance(facility, store) <= VISIT_FACILITY_RADIUS),
-  })), [mapFacilities, stores]);
-  const focus = matches.find(match => match.facility.id === selectedFacility) ?? matches[0];
+  const focus = mapFacilities.find(facility => facility.id === selectedFacility) ?? mapFacilities[0];
   const highlightFacility = useCallback((id: string) => { setSelectedFacility(id); setSelectedStore(''); }, []);
-  const focusedCafes = useMemo(() => new Set(focus?.cafes.map(store => store.id)), [focus]);
   const overlay = useMemo(() => ({
-    facilities: mapFacilities, active: focus?.facility, cafes: focusedCafes, onSelect: highlightFacility,
-  }), [mapFacilities, focus, focusedCafes, highlightFacility]);
-  const showFacility = (id: string) => {
-    highlightFacility(id);
+    facilities: mapFacilities, active: focus, onSelect: highlightFacility,
+  }), [mapFacilities, focus, highlightFacility]);
+  const showStore = (id: string) => {
+    setSelectedStore(id);
     document.getElementById('visit-context-map')?.scrollIntoView({ block: 'nearest' });
   };
 
@@ -321,11 +304,11 @@ export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport
             setAttempt(value => value + 1);
           }}>다시 시도</button></p>}
         {concerns.map((concern, index) => <VisitGuide key={concern} concern={concern} rank={index + 1}
-          detail={data.detail} stores={route && !routeResult ? undefined : stores} area={area} rental={rental} quarter={quarter}
-          origin={origin} route={routeResult?.stores ? route : undefined} match={focus} onShowFacility={showFacility} />)}
+          detail={data.detail} stores={stores} area={area} rental={rental} quarter={quarter}
+          origin={origin} facility={focus} onShowStore={showStore} onCompetition={() => onCompetition(area.code)} />)}
         {!concerns.includes('sales') && <section className="panel visit-guide" aria-label="임대 조건과 주변 가격">
           <h3>임대 조건과 주변 가격</h3>
-          <SalesEvidence detail={data.detail} rental={rental} stores={route && !routeResult ? undefined : stores} quarter={quarter} />
+          <SalesEvidence detail={data.detail} rental={rental} stores={stores} quarter={quarter} />
         </section>}
       </div>
       <div className="visit-map-column">
@@ -333,16 +316,11 @@ export function RentalVisit({ rental, areas, quarter, concerns, onBack, onReport
         <div id="visit-context-map"><LocationMap area={area} rentals={rentals} stores={stores ?? EMPTY_STORES} radius={VISIT_RENTAL_RADIUS}
           selectedRentalId={rental.id} selectedStoreId={selectedStore} hovered={null} onSelectRental={noop}
           onSelectStore={setSelectedStore} demo={rental.is_demo} walkOrigin={route ? origin : undefined} walkRoute={route} visitOverlay={overlay} /></div>
-        {route && !routeResult && <p className="muted small" role="status">도보 경로 가까이의 카페를 찾고 있어요.</p>}
-        {routeResult?.failed && <p className="notice alert" role="alert">경로 주변 카페를 불러오지 못했어요. 매물 100m 안의 카페를 표시해요.
-          {' '}<button onClick={() => { setRouteEvidence(undefined); setAttempt(value => value + 1); }}>다시 시도</button></p>}
         {facilitiesFailed && <p className="notice alert" role="status">주요 시설을 불러오지 못했어요.</p>}
-        {matches.length > 0 && <section className="panel visit-place-panel" aria-label="지도에 표시된 주요 시설">
+        {mapFacilities.length > 0 && <section className="panel visit-place-panel" aria-label="지도에 표시된 주요 시설">
           <h2>지도에 표시된 주요 시설</h2>
-          <div className="visit-facilities">{matches.map(({ facility }) => <button key={facility.id} type="button"
-            aria-pressed={focus?.facility.id === facility.id} onClick={() => highlightFacility(facility.id)}>{facility.name}</button>)}</div>
-          {focus && <p className="muted small">{focus.facility.kind} 위치 기준 {VISIT_FACILITY_RADIUS}m
-            {focus.cafes.length ? ' 안에서 확인된 카페에 초록색 표시를 더했어요.' : ' 안에 지도에 표시된 카페가 없어요.'}</p>}
+          <div className="visit-facilities">{mapFacilities.map(facility => <button key={facility.id} type="button"
+            aria-pressed={focus?.id === facility.id} onClick={() => highlightFacility(facility.id)}>{facility.name}</button>)}</div>
         </section>}
         {selected && <section className="panel visit-place-panel">
           <h2>{selected.name}</h2>

@@ -2506,7 +2506,7 @@ th.active-col .sort-btn b {
 .visit-map-source { margin: 8px 0 0; line-height: 1.6; }
 .visit-map-source a { color: var(--grey-700); }
 #visit-context-map { scroll-margin-top: 72px; }
-.visit-inline-facility { min-height: 0; padding: 0; text-align: left; }
+.visit-inline-store { min-height: 0; padding: 0; text-align: left; }
 .visit-facilities { display: flex; flex-wrap: wrap; gap: 8px; }
 .visit-facilities button { text-align: left; }
 .visit-facilities button[aria-pressed="true"] { color: #075642; background: #d8f5e8; }
@@ -2523,7 +2523,6 @@ th.active-col .sort-btn b {
 }
 .visit-facility-active > span { box-shadow: 0 0 0 2px #08765b, 0 1px 5px #0c453b66; }
 .visit-map-column .location-marker-rental.location-marker-selected .location-marker-symbol { scale: 1.15; }
-.location-marker-store.visit-cafe-match .location-marker-symbol { background-color: #09775c; box-shadow: 0 0 0 2px #76d7af; }
 .visit-place-panel .store-menu { max-height: 12rem; overflow: auto; }
 
 @media (max-width: 740px) {
