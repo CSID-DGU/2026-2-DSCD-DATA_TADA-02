@@ -142,34 +142,44 @@ function Peak({ label, bins }: { label: string; bins?: Bin[] }) {
 }
 
 function SalesEvidence({ detail, rental, quarter }: { detail?: Detail; rental: Rental; quarter: string }) {
-  const [confirmedCost, setConfirmedCost] = useState('');
+  const [salesGoal, setSalesGoal] = useState('');
+  const [rentShare, setRentShare] = useState('');
   const monthly = metricValue('sales', detail?.current, quarter);
   const rent = usableMonthlyRent(rental.monthly_rent_krw) ? rental.monthly_rent_krw : null;
   const average = monthly != null && monthly > 0 ? monthly : null;
   const ratio = rent != null && average != null ? rent / (average * 10_000) * 100 : null;
-  const cost = confirmedCost.trim() === '' ? NaN : Number(confirmedCost);
-  const confirmedRatio = Number.isFinite(cost) && cost >= 0 && average != null ? cost / average * 100 : null;
+  const goal = Number(salesGoal);
+  const share = rentShare === '' ? NaN : Number(rentShare);
+  const cap = Number.isFinite(goal) && goal > 0 && share >= 0 && share <= 100
+    ? goal * (share / 100) : null;
+  const capLabel = cap == null ? null : `${cap.toLocaleString('ko-KR', { maximumFractionDigits: 4 })}만 원`;
   return <>
-    <h4>상권 평균 매출에서 임대비가 차지하는 비중을 확인해요</h4>
+    <h4>답사 전에 월 임대비 상한을 정해요</h4>
     <dl className="visit-facts">
       <div><dt>상권 카페 한 곳 월평균 매출</dt><dd>{measure(monthly, '만 원')}</dd></div>
       <div><dt>광고 월세</dt><dd>{listingRent(rental.monthly_rent_krw)}</dd></div>
       {ratio != null && <div><dt>상권 평균 매출 대비 광고 월세</dt><dd>{measure(ratio, '')}%</dd></div>}
     </dl>
     {monthly != null && <p className="muted small">월평균 매출은 {quarterLabel(quarter)} 상권의 카페를 기준으로 집계한 참고값이에요.</p>}
-    {average != null && <details className="visit-cost-check">
-      <summary>확인한 월 임대비로 다시 계산하기</summary>
-      <p>중개인에게 월세와 부가세, 관리비를 포함해 매달 실제로 낼 금액을 물어보세요.</p>
-      <label>
-        월 임대비 합계 (만 원)
-        <input type="number" inputMode="decimal" min="0" step="any" value={confirmedCost}
-          onChange={event => setConfirmedCost(event.currentTarget.value)} />
-      </label>
-      <output aria-live="polite">{confirmedRatio != null
-        ? `확인한 월 임대비는 상권 카페 한 곳의 월평균 매출의 ${measure(confirmedRatio, '')}%예요.`
-        : '합계를 입력하면 상권 평균 매출 대비 비중을 확인할 수 있어요.'}</output>
-    </details>}
-    {average == null && <p>상권 평균 매출 자료가 없어요. 중개인에게 월세, 부가세, 관리비를 합쳐 매달 낼 금액을 확인해 보세요.</p>}
+    <div className="visit-cost-check">
+      <p>내 월매출 목표와 그중 임대비로 쓸 수 있는 최대 비중을 입력해 보세요.</p>
+      <div className="visit-cost-inputs">
+        <label>내 월매출 목표 (만 원)
+          <input type="number" inputMode="decimal" min="0" step="any" value={salesGoal}
+            onChange={event => setSalesGoal(event.currentTarget.value)} />
+        </label>
+        <label>임대비 비중 상한 (%)
+          <input type="number" inputMode="decimal" min="0" max="100" step="any" value={rentShare}
+            onChange={event => setRentShare(event.currentTarget.value)} />
+        </label>
+      </div>
+      {capLabel != null && <output aria-live="polite">
+        월 임대비 상한 <strong>{capLabel}</strong>
+      </output>}
+      <p>답사할 때 중개인에게 {capLabel != null
+        ? `월세, 부가세, 관리비를 모두 더해 매달 ${capLabel} 안에 들어오는지`
+        : '월세, 부가세, 관리비 합계가 정해 둔 상한 안에 들어오는지'} 물어보세요.</p>
+    </div>
     {rental.is_transfer && <p>기존 카페를 인수한다면 운영자에게 월별 매출과 영업일수를 확인할 수 있는 자료를 요청해 보세요.</p>}
   </>;
 }

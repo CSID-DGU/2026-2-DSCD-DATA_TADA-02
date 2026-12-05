@@ -2499,7 +2499,7 @@ th.active-col .sort-btn b {
 .visit-guide h4 { margin: 0 0 9px; font-size: 16px; }
 .visit-guide p { margin: 8px 0 0; line-height: 1.6; }
 .visit-cost-check { margin-top: 12px; }
-.visit-cost-check summary { cursor: pointer; color: #174480; font-weight: 700; }
+.visit-cost-inputs { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .visit-cost-check label { display: grid; gap: 4px; margin-top: 8px; }
 .visit-cost-check input { width: min(100%, 210px); }
 .visit-cost-check output { display: block; margin-top: 8px; }
