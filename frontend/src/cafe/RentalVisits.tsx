@@ -142,23 +142,35 @@ function Peak({ label, bins }: { label: string; bins?: Bin[] }) {
 }
 
 function SalesEvidence({ detail, rental, quarter }: { detail?: Detail; rental: Rental; quarter: string }) {
+  const [confirmedCost, setConfirmedCost] = useState('');
   const monthly = metricValue('sales', detail?.current, quarter);
   const rent = usableMonthlyRent(rental.monthly_rent_krw) ? rental.monthly_rent_krw : null;
-  const ratio = rent != null && monthly != null && monthly > 0 ? rent / (monthly * 10_000) * 100 : null;
+  const average = monthly != null && monthly > 0 ? monthly : null;
+  const ratio = rent != null && average != null ? rent / (average * 10_000) * 100 : null;
+  const cost = confirmedCost.trim() === '' ? NaN : Number(confirmedCost);
+  const confirmedRatio = Number.isFinite(cost) && cost >= 0 && average != null ? cost / average * 100 : null;
   return <>
-    <h4>비슷한 카페에서 주문이 얼마나 이어지는지 살펴봐요</h4>
+    <h4>상권 평균 매출에서 임대비가 차지하는 비중을 확인해요</h4>
     <dl className="visit-facts">
       <div><dt>상권 카페 한 곳 월평균 매출</dt><dd>{measure(monthly, '만 원')}</dd></div>
       <div><dt>광고 월세</dt><dd>{listingRent(rental.monthly_rent_krw)}</dd></div>
-      {ratio != null && <div><dt>상권 평균 매출 대비 월세</dt><dd>{measure(ratio, '')}%</dd></div>}
+      {ratio != null && <div><dt>상권 평균 매출 대비 광고 월세</dt><dd>{measure(ratio, '')}%</dd></div>}
     </dl>
     {monthly != null && <p className="muted small">월평균 매출은 {quarterLabel(quarter)} 상권의 카페를 기준으로 집계한 참고값이에요.</p>}
-    <p>내가 영업하려는 시간에 같은 골목의 운영 형태가 비슷한 카페를 찾아보세요.
-      {' '}30분 동안 보이는 주문 건수를 세고, 포장과 매장 이용이 어느 쪽에 더 많은지 살펴보세요.
-      {' '}주문이 몰리거나 끊기는 시간도 적어 보세요.</p>
+    {average != null && <details className="visit-cost-check">
+      <summary>확인한 월 임대비로 다시 계산하기</summary>
+      <p>중개인에게 월세와 부가세, 관리비를 포함해 매달 실제로 낼 금액을 물어보세요.</p>
+      <label>
+        월 임대비 합계 (만 원)
+        <input type="number" inputMode="decimal" min="0" step="any" value={confirmedCost}
+          onChange={event => setConfirmedCost(event.currentTarget.value)} />
+      </label>
+      <output aria-live="polite">{confirmedRatio != null
+        ? `확인한 월 임대비는 상권 카페 한 곳의 월평균 매출의 ${measure(confirmedRatio, '')}%예요.`
+        : '합계를 입력하면 상권 평균 매출 대비 비중을 확인할 수 있어요.'}</output>
+    </details>}
+    {average == null && <p>상권 평균 매출 자료가 없어요. 중개인에게 월세, 부가세, 관리비를 합쳐 매달 낼 금액을 확인해 보세요.</p>}
     {rental.is_transfer && <p>기존 카페를 인수한다면 운영자에게 월별 매출과 영업일수를 확인할 수 있는 자료를 요청해 보세요.</p>}
-    <p>임대 비용도 확인해 보세요. 중개인에게 월세에 부가세가 포함되는지, 관리비는 매달 얼마인지 물어보세요.
-      {' '}권리금이 있다면 계약할 때 내는 금액도 확인해 보세요.</p>
   </>;
 }
 
