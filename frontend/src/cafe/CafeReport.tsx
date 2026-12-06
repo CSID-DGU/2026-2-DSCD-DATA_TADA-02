@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { CompetitionChart } from '../Charts';
 import {
@@ -9,6 +9,7 @@ import type { Area, Bin, Detail, MarketArea, Rental } from '../types';
 import { CafeDemandCharts, CafeSalesChart } from './CafeDetailCharts';
 import type { ReportSection } from './CafeComparison';
 import CafeLocations from './CafeLocations';
+import CafeOverview, { focusOverviewTarget, type OverviewTarget } from './CafeOverview';
 
 const SECTION_NAMES: Record<ReportSection, string> = {
   overview: '종합해설', sales: '매출과 전망', demand: '손님', competition: '점포 수', rent: '임대료와 주변',
@@ -27,7 +28,9 @@ const strongest = (bins: Bin[] | undefined) => bins?.filter(bin => bin.value != 
   .sort((a, b) => b.value! - a.value!)[0]?.label;
 
 function Demand({ detail, city }: { detail: Detail; city: number[] }) {
-  const [mode, setMode] = useState<'transactions' | 'floating_population'>('transactions');
+  const [mode, setMode] = useState<'transactions' | 'floating_population'>(
+    !detail.demand.transactions && detail.demand.floating_population ? 'floating_population' : 'transactions',
+  );
   const tx = detail.demand.transactions;
   const pop = detail.demand.floating_population;
   const days = daysInQuarter(detail.meta.quarter);
@@ -43,12 +46,14 @@ function Demand({ detail, city }: { detail: Detail; city: number[] }) {
       ['하루 유동인구', measure(pop?.total == null ? null : pop.total / days, '명')],
       ['유동인구가 많은 요일과 시간', peak(pop?.weekday, pop?.time)],
     ]} />
-    <div className="segmented sub-tabs" role="group" aria-label="손님 분포 지표">
-      <button className={mode === 'transactions' ? 'active' : ''} aria-pressed={mode === 'transactions'} onClick={() => setMode('transactions')}>거래 건수</button>
-      <button className={mode === 'floating_population' ? 'active' : ''} aria-pressed={mode === 'floating_population'} onClick={() => setMode('floating_population')}>유동인구</button>
+    <div id="chart-demand" className="cafe-evidence-target" role="group" aria-label="손님 분포" tabIndex={-1}>
+      <div className="segmented sub-tabs" role="group" aria-label="손님 분포 지표">
+        <button className={mode === 'transactions' ? 'active' : ''} aria-pressed={mode === 'transactions'} onClick={() => setMode('transactions')}>거래 건수</button>
+        <button className={mode === 'floating_population' ? 'active' : ''} aria-pressed={mode === 'floating_population'} onClick={() => setMode('floating_population')}>유동인구</button>
+      </div>
+      {bins ? <CafeDemandCharts distribution={bins} unit={mode === 'floating_population' ? '명' : bins.unit} />
+        : <p className="notice">선택한 분기에 해당 분포 자료가 없어요.</p>}
     </div>
-    {bins ? <CafeDemandCharts distribution={bins} unit={mode === 'floating_population' ? '명' : bins.unit} />
-      : <p className="notice">선택한 분기에 해당 분포 자료가 없어요.</p>}
     <p className="report-data-note">한 사람이 여러 번 결제할 수 있어요. 유동인구는 상권을 지나가는 규모를 보여주는 서울시 통계예요.</p>
   </>;
 }
@@ -78,7 +83,9 @@ function Sales({ detail, city, market }: { detail: Detail; city: number[]; marke
           <button className={!all ? 'active' : ''} aria-pressed={!all} onClick={() => setAll(false)}>최근 3년</button>
           <button className={all ? 'active' : ''} aria-pressed={all} onClick={() => setAll(true)}>전체 기간</button>
         </div>}
-      <CafeSalesChart timeline={timeline} quarter={quarter} />
+      <div id="chart-sales" className="cafe-evidence-target" role="group" aria-label="실제 매출과 전망 그래프" tabIndex={-1}>
+        <CafeSalesChart timeline={timeline} quarter={quarter} />
+      </div>
       <p className="report-data-note">{forecastQuarters.length
         ? `${forecastQuarters.map(quarterLabel).join(', ')} 매출은 모델 예측이에요. 새 관측값이 공개되면 갱신될 수 있으며 실제 매출과 다를 수 있어요.`
         : '이 상권과 기준 분기에 제공되는 매출 예측이 없어요.'}</p>
@@ -100,22 +107,28 @@ function Competition({ detail, market, city }: { detail: Detail; market: MarketA
       ['이번 분기 개업 / 폐업', pair],
       ['프랜차이즈', measure(market?.franchise_store_count, '곳'), franchise == null ? undefined : `전체 카페의 ${measure(franchise, '%')}`],
     ]} />
-    <h3>카페 수와 상권 전체 매출 추이</h3>
+    <h3 id="chart-competition" className="cafe-evidence-target" tabIndex={-1}>카페 수와 상권 전체 매출 추이</h3>
     {detail.observations.length ? <div className="cafe-competition-chart"><CompetitionChart detail={detail} showForecast /></div>
       : <p className="notice">표시할 분기 자료가 없어요.</p>}
     <p className="report-data-note">개업과 폐업 건수는 참고용으로 제공해요.</p>
   </>;
 }
 
-export default function CafeReport({ area, areas, concerns, openSection, quarter, market, city, onBack, onSwitch, onSection,
+function showChart(target: OverviewTarget) {
+  const id = document.getElementById(`chart-${target}`) ? `chart-${target}` : `sec-${target}`;
+  focusOverviewTarget(id);
+}
+
+export default function CafeReport({ area, areas, concerns, openSection, quarter, market, city, aiEnabled, onBack, onSwitch, onSection,
   savedRentals, onToggleRental, onVisits }: {
   area: Area; areas: Area[]; concerns: Concern[]; openSection: ReportSection; quarter: string;
-  market: MarketArea | undefined; city: Record<Concern, number[]>; onBack: () => void;
+  market: MarketArea | undefined; city: Record<Concern, number[]>; aiEnabled: boolean; onBack: () => void;
   onSwitch: (code: string) => void; onSection: (section: ReportSection) => void;
   savedRentals: Rental[]; onToggleRental: (rental: Rental) => void; onVisits: () => void;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<{ detail?: Detail; error?: string }>();
+  const chartJump = useRef<OverviewTarget | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -130,11 +143,23 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
   useEffect(() => {
     if (!detail) return;
     const frame = requestAnimationFrame(() => {
-      if (openSection === 'overview') window.scrollTo(0, 0);
+      const target = chartJump.current;
+      chartJump.current = null;
+      if (target && target === openSection) showChart(target);
+      else if (openSection === 'overview') window.scrollTo(0, 0);
       else document.getElementById(`sec-${openSection}`)?.scrollIntoView({ block: 'start' });
     });
     return () => cancelAnimationFrame(frame);
   }, [openSection, detail]);
+
+  const showEvidence = (target: OverviewTarget) => {
+    if (target === openSection) {
+      showChart(target);
+      return;
+    }
+    chartJump.current = target;
+    onSection(target);
+  };
 
   const order = [...concerns, ...CONCERNS.filter(item => !concerns.includes(item))];
   const sections: ReportSection[] = ['overview', ...order, 'rent'];
@@ -147,18 +172,25 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
   ] as const;
   const changesWithData = changes.filter(([, value]) => value != null);
   const observations = changesWithData.map(([label, value]) => `${label} ${percent(value)}`);
+  const overviewSummary = <div className="report-overview-summary">
+    <h3>{aiEnabled ? 'AI 해설' : '지표 요약'}</h3>
+    <CafeOverview enabled={aiEnabled} scope="detail" codes={[area.code]} concerns={concerns}
+      quarter={quarter} onNavigate={showEvidence} fallback={
+        <p>{observations.length ? `전년 같은 분기 대비 ${observations.join(', ')}로 집계됐어요.`
+          : '전년과 비교할 수 있는 지표가 아직 없어요.'}</p>
+      } />
+    {!aiEnabled && <small>상권 종합 상태는 전체 분기 매출과 카페 수의 전년 동분기 대비 증감으로 분류해요.</small>}
+  </div>;
   const contents: Record<ReportSection, ReactNode> | null = detail ? {
     overview: <>
+      {aiEnabled && overviewSummary}
       <div className="report-overview-status">
         <span>상권 종합 상태</span><strong>{current?.competition_type ?? '자료 부족'}</strong>
       </div>
       <Stats items={changes.map(([label, value]) => [label + ' 변화율', percent(value), '전년 동분기 대비'])} />
-      <div className="report-overview-summary">
-        <h3>지표 요약</h3>
-        <p>{observations.length ? `전년 같은 분기 대비 ${observations.join(', ')}로 집계됐어요.`
-          : '전년과 비교할 수 있는 지표가 아직 없어요.'}</p>
-        <small>상권 종합 상태는 전체 분기 매출과 카페 수의 전년 동분기 대비 증감으로 분류해요.</small>
-      </div>
+      {aiEnabled
+        ? <p className="report-data-note">상권 종합 상태는 전체 분기 매출과 카페 수의 전년 동분기 대비 증감으로 분류해요.</p>
+        : overviewSummary}
     </>,
     sales: <Sales detail={detail} city={city.sales} market={market} />,
     demand: <Demand detail={detail} city={city.demand} />,
@@ -191,7 +223,7 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
           }}>
           {SECTION_NAMES[section]}{concerns.includes(section as Concern) && <b className="tab-rank">{concerns.indexOf(section as Concern) + 1}</b>}
         </button>)}</nav>
-      {sections.map(section => <section id={`sec-${section}`} key={section} className="report-section">
+      {sections.map(section => <section id={`sec-${section}`} key={section} className="report-section" tabIndex={-1}>
         <h2 className="report-sec-title">{SECTION_NAMES[section]}</h2><p className="report-question">{QUESTIONS[section]}</p>
         {contents[section]}
       </section>)}

@@ -201,6 +201,8 @@ export default function App() {
       : <p role="status" className="loading">서울 상권 자료를 불러오고 있어요.</p>}
   </main>;
 
+  const aiEnabled = catalog.config.llm_enabled && !catalog.config.llm_auth_required;
+
   return <>
     <a className="skip-link" href="#main" onClick={event => { event.preventDefault(); document.getElementById('main')?.focus(); }}>본문으로</a>
     <header className="topbar"><div className="topbar-inner">
@@ -217,11 +219,11 @@ export default function App() {
       {view === 'pick' && <CandidatePicker areas={byArea} market={marketByCode} picks={picks} onToggle={toggle}
         onBack={() => go({ view: 'concerns' })} onNext={() => go({ view: 'compare' })} />}
       {view === 'compare' && <CafeComparison key={route.concerns.join(',')} areas={selected} concerns={route.concerns} market={marketByCode}
-        city={city} quarter={quarter} onPick={() => go({ view: 'pick' })} onConcerns={() => go({ view: 'concerns' })}
+        city={city} quarter={quarter} aiEnabled={aiEnabled} onPick={() => go({ view: 'pick' })} onConcerns={() => go({ view: 'concerns' })}
         onReport={(code, section) => go({ view: 'report', code, section })} />}
       {view === 'report' && (reportArea
         ? <CafeReport key={reportArea.code} area={reportArea} areas={selected} openSection={route.section} concerns={route.concerns}
-            quarter={quarter} market={marketByCode.get(reportArea.code)} city={city}
+            quarter={quarter} market={marketByCode.get(reportArea.code)} city={city} aiEnabled={aiEnabled}
             onBack={() => go({ view: picks.length >= 2 ? 'compare' : 'pick' })}
             onSwitch={code => go({ code }, true)} onSection={section => go({ section }, true)}
             savedRentals={savedRentals} onToggleRental={toggleRental} onVisits={() => go({ view: 'visits' })} />

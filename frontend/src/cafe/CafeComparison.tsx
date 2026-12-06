@@ -6,6 +6,7 @@ import {
 } from '../cafeMetrics';
 import type { Area, Comparison, MarketArea } from '../types';
 import { Histogram, Timeline } from './CafeCharts';
+import CafeOverview, { focusOverviewTarget, type OverviewTarget } from './CafeOverview';
 
 export type ReportSection = 'overview' | Concern | 'rent';
 
@@ -15,8 +16,9 @@ function MetricButtons({ value, onChange, label }: { value: Concern; onChange: (
       onClick={() => onChange(metric)}>{METRICS[metric].label}</button>)}</div>;
 }
 
-export default function CafeComparison({ areas, market, concerns, quarter, city, onPick, onConcerns, onReport }: {
+export default function CafeComparison({ areas, market, concerns, quarter, city, aiEnabled, onPick, onConcerns, onReport }: {
   areas: Area[]; market: Map<string, MarketArea>; concerns: Concern[]; quarter: string; city: Record<Concern, number[]>;
+  aiEnabled: boolean;
   onPick: () => void; onConcerns: () => void; onReport: (code: string, section: ReportSection) => void;
 }) {
   const [metric, setMetric] = useState(concerns[0]);
@@ -65,6 +67,10 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     })),
   }));
   const chooseMetric = (item: Concern) => { setMetric(item); setDescending(!METRICS[item].lowerIsBetter); };
+  const showEvidence = (target: OverviewTarget) => {
+    if (target !== 'rent') chooseMetric(target);
+    focusOverviewTarget(target === 'rent' ? 'rent-title' : 'table-title');
+  };
 
   return <div className="compare">
     <header className="compare-head">
@@ -74,13 +80,17 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     <section className="panel cafe-summary" aria-labelledby="answer-title">
       <h2 id="answer-title">그래서 어디가 나아요?</h2>
       <p className="muted small">1순위 / {METRICS[concerns[0]].basis}</p>
-      {top.length ? <p><strong>{top.map(row => row.area.name).join(', ')}</strong>{primaryMetric.lowerIsBetter
-        ? '의 카페 수가 후보 중 가장 적어요.' : `의 ${primaryMetric.label} 수치가 후보 중 가장 높아요.`}
-        {' '}<strong>{measure(primaryBest, primaryMetric.unit)}</strong></p>
-        : <p>{quarterLabel(quarter)}에 이 지표의 값이 있는 후보가 없어요.</p>}
+      {aiEnabled && <h3 className="cafe-ai-title">AI 해설</h3>}
+      <CafeOverview enabled={aiEnabled} scope="comparison" codes={codes.split(',')} concerns={concerns}
+        quarter={quarter} onNavigate={showEvidence} fallback={
+          top.length ? <p><strong>{top.map(row => row.area.name).join(', ')}</strong>{primaryMetric.lowerIsBetter
+            ? '의 카페 수가 후보 중 가장 적어요.' : `의 ${primaryMetric.label} 수치가 후보 중 가장 높아요.`}
+            {' '}<strong>{measure(primaryBest, primaryMetric.unit)}</strong></p>
+            : <p>{quarterLabel(quarter)}에 이 지표의 값이 있는 후보가 없어요.</p>
+        } />
     </section>
     <section className="panel" aria-labelledby="table-title">
-      <div className="section-head"><h2 id="table-title">왜 그런가요? 한눈에 비교</h2>
+      <div className="section-head"><h2 id="table-title" className="cafe-evidence-target" tabIndex={-1}>왜 그런가요? 한눈에 비교</h2>
         <p className="muted small">고민 이름을 누르면 그 기준으로 정렬돼요. 값을 누르면 해당 상세 분석으로 이동해요.</p></div>
       <div className="table-scroll"><table className="overview-table">
         <thead><tr><th scope="col" className="area-col">상권</th>{columns.map(item => <th scope="col" key={item}
@@ -133,7 +143,7 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
       {result?.error && <p className="notice alert" role="alert">{result.error} <button onClick={() => setAttempt(value => value + 1)}>다시 시도</button></p>}
     </section>
     <section className="panel" aria-labelledby="rent-title">
-      <h2 id="rent-title">임대 비교</h2><p className="muted small">수집한 1층 광고 매물 기준이에요.</p>
+      <h2 id="rent-title" className="cafe-evidence-target" tabIndex={-1}>임대 비교</h2><p className="muted small">수집한 1층 광고 매물 기준이에요.</p>
       <div className="table-scroll"><table className="rent-table">
         <thead><tr><th scope="col">상권</th><th scope="col">10평당 평균 월세</th><th scope="col">평균 보증금</th><th scope="col">매물 수</th></tr></thead>
         <tbody>{sorted.map(({ area }) => {

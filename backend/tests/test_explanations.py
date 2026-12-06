@@ -8,7 +8,7 @@ from backend.app.config import Settings
 from backend.app.db import PERMANENT_EXPIRY, ExplanationRow
 from backend.app.explanations import ExplanationService
 from backend.app.main import create_app
-from backend.app.schemas import ExplanationBlock, ExplanationContent, ExplanationRequest
+from backend.app.schemas import CafeOverviewContent, ExplanationBlock, ExplanationContent, ExplanationRequest
 
 
 def content(evidence):
@@ -220,3 +220,65 @@ def test_detail_connection_keeps_comparison_cache_separate(tmp_path):
                 assert session.scalars(select(ExplanationRow.key)).all() == [detail["cache_key"]]
         finally:
             detail_store.dispose()
+
+
+def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_path):
+    calls = []
+
+    async def provider(evidence):
+        calls.append(evidence)
+        return CafeOverviewContent(
+            paragraphs=["개발용 가상 자료에서는 매출이 높은 곳에 카페도 많습니다."],
+            links=[{"target": "sales", "label": "실제 매출 보기"}],
+        ), {}
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'cafe.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    comparison = {"section": "cafe_overview", "scope": "comparison", "area_codes": ["3120052", "3120104"],
+                  "concerns": ["demand", "sales"]}
+    with TestClient(create_app(settings, provider)) as client:
+        first = client.post("/api/v1/explanations", json=comparison).json()
+        assert first["status"] == "completed"
+        cached = client.post("/api/v1/explanations", json={**comparison, "area_codes": comparison["area_codes"][::-1]}).json()
+        assert cached["cache_hit"] and cached["content"] == first["content"]
+        assert first["content"]["links"] == [{"target": "sales", "label": "실제 매출 보기"}]
+        assert calls[0]["concerns"] == ["demand", "sales"]
+        assert calls[0]["areas"][0]["city_top_percent"]["sales"] is not None
+        assert len(calls[0]["areas"][0]["recent_four_quarters"]) == 4
+        assert "average_10_pyeong_monthly_rent_krw" in calls[0]["areas"][0]["rent"]
+
+        changed = client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "demand"]}).json()
+        assert changed["cache_key"] != first["cache_key"]
+        detail = {**comparison, "scope": "detail", "area_codes": ["3120052"], "concerns": []}
+        assert client.post("/api/v1/explanations", json=detail).json()["status"] == "completed"
+        facts = calls[2]["areas"][0]
+        assert facts["observed_sales"] and facts["forecast_sales"] and facts["customer_distributions"]
+        assert "median_10_pyeong_monthly_rent_krw" in facts["rent"]
+        assert client.post("/api/v1/explanations", json={**detail, "area_codes": ["3130310"]}).json()["status"] == "unavailable"
+        assert client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "sales"]}).status_code == 422
+        assert len(calls) == 3
+
+
+def test_cafe_overview_rejects_repeated_links_and_recovers_on_retry(tmp_path):
+    async def provider(_):
+        return CafeOverviewContent(
+            paragraphs=["개발용 가상 자료 해설입니다."],
+            links=[{"target": "sales", "label": "매출 보기"}] * 2,
+        ), {}
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'invalid-links.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"]}
+    with TestClient(create_app(settings, provider)) as client:
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 502 and response.json()["status"] == "failed"
+        assert client.get("/api/v1/areas/3120052/analysis").status_code == 200
+
+        async def valid_provider(evidence):
+            result, _ = await provider(evidence)
+            result.links.pop()
+            return result, {}
+
+        client.app.state.explanations.provider = valid_provider
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 200 and response.json()["status"] == "completed"

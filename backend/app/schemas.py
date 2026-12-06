@@ -55,6 +55,25 @@ class ExplanationRequest(QueryContext):
         return self
 
 
+CafeConcern = Literal["sales", "demand", "competition"]
+
+
+class CafeOverviewRequest(QueryContext):
+    scope: Literal["comparison", "detail"]
+    section: Literal["cafe_overview"]
+    concerns: list[CafeConcern] = Field(default_factory=list, max_length=3)
+
+    @model_validator(mode="after")
+    def valid_scope(self):
+        if self.scope == "detail" and len(self.area_codes) != 1:
+            raise ValueError("상세 해설에는 상권 하나만 지정합니다.")
+        if self.scope == "comparison" and (len(self.area_codes) < 2 or not self.concerns):
+            raise ValueError("후보 비교 해설에는 상권 두 곳 이상과 고민을 지정합니다.")
+        if len(set(self.concerns)) != len(self.concerns):
+            raise ValueError("고민 순위에는 같은 항목을 두 번 지정할 수 없습니다.")
+        return self
+
+
 class Area(BaseModel):
     code: str
     name: str
@@ -305,11 +324,21 @@ class ExplanationContent(StrictModel):
     area_summaries: list[ExplanationAreaSummary] = Field(default_factory=list)
 
 
+class CafeOverviewLink(StrictModel):
+    target: Literal["sales", "demand", "competition", "rent"]
+    label: str
+
+
+class CafeOverviewContent(StrictModel):
+    paragraphs: list[str]
+    links: list[CafeOverviewLink]
+
+
 class ExplanationResponse(BaseModel):
     status: Literal["completed", "running", "disabled", "unavailable", "failed"]
     cache_key: str
     cache_hit: bool = False
-    content: ExplanationContent | None = None
+    content: ExplanationContent | CafeOverviewContent | None = None
     message: str | None = None
     retry_after_seconds: int | None = None
     prompt_version: str

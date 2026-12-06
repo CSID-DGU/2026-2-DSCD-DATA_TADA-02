@@ -2023,6 +2023,35 @@ th.active-col .sort-btn b {
   margin: 0;
 }
 
+.cafe-ai-title {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+}
+
+.cafe-ai-copy p + p {
+  margin-top: 8px;
+}
+
+.cafe-ai-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 10px 0;
+}
+
+.cafe-ai-links .link {
+  min-height: 36px;
+  text-align: left;
+}
+
+.cafe-evidence-target {
+  scroll-margin-top: 85px;
+}
+
+.report .cafe-evidence-target {
+  scroll-margin-top: 138px;
+}
+
 
 .cafe-metric-cell {
   display: grid;
