@@ -4,7 +4,7 @@
 - 리전: 서울 `asia-northeast3`.
 - 서비스: `data-tada`.
 - 공개 주소: [DATA TADA 서비스](https://data-tada-265941513825.asia-northeast3.run.app).
-- 운영 상태 확인일: 2026-12-07. 리비전 `data-tada-ai-table-1206-0790f68`, 트래픽 100% (직전 리비전 `data-tada-rich-1207-ad1f94`에서 롤백).
+- 운영 상태 확인일: 2026-12-07. 리비전 `data-tada-retry-1207-367ac2`, 트래픽 100%. 직전 공개 리비전은 `data-tada-ai-table-1206-0790f68`이다.
 - 이미지 저장소: `asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service`.
 - 서버 실행 계정: `data-tada-runtime@data-tada-capstone-20261109.iam.gserviceaccount.com`.
 - 데이터: Supabase의 읽기 전용 상권 통계, 기준 예측, 수집 임대 광고, 카페와 메뉴.
