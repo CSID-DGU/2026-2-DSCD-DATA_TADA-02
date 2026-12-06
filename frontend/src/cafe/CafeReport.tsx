@@ -5,17 +5,17 @@ import {
   CONCERNS, METRICS, cityPosition, daysInQuarter, measure, metricValue, offsetQuarter, percent, percentChange, quarterLabel, salesTimeline,
   type Concern,
 } from '../cafeMetrics';
-import type { Area, Bin, Detail, MarketArea } from '../types';
+import type { Area, Bin, Detail, MarketArea, Rental } from '../types';
 import { CafeDemandCharts, CafeSalesChart } from './CafeDetailCharts';
 import type { ReportSection } from './CafeComparison';
 import CafeLocations from './CafeLocations';
 
 const SECTION_NAMES: Record<ReportSection, string> = {
-  overview: '종합해설', sales: '매출과 전망', demand: '손님', competition: '점포 수', rent: '임대료와 주변', checklist: '현장 체크리스트',
+  overview: '종합해설', sales: '매출과 전망', demand: '손님', competition: '점포 수', rent: '임대료와 주변',
 };
 const QUESTIONS: Record<ReportSection, string> = {
   overview: '상권의 전체적인 상황은 어떨까?', sales: METRICS.sales.title, demand: METRICS.demand.title,
-  competition: METRICS.competition.title, rent: '임대료를 감당할 수 있을까?', checklist: '직접 가서 뭘 봐야 해?',
+  competition: METRICS.competition.title, rent: '임대료를 감당할 수 있을까?',
 };
 
 function Stats({ items }: { items: [label: string, value: ReactNode, caption?: string][] }) {
@@ -107,27 +107,12 @@ function Competition({ detail, market, city }: { detail: Detail; market: MarketA
   </>;
 }
 
-function Checklist({ detail, order }: { detail: Detail; order: Concern[] }) {
-  const current = detail.current;
-  const weekday = strongest(detail.demand.transactions?.weekday);
-  const checks: Record<Concern, string> = {
-    sales: current?.average_sales_yoy_pct != null && current.average_sales_yoy_pct < 0
-      ? '매출이 줄어든 상권이에요. 평일과 주말에 주변 카페가 얼마나 차는지 확인해 보세요.'
-      : '주변 카페의 메뉴 가격과 시간대별 좌석 이용을 확인해 보세요.',
-    demand: weekday ? `결제가 많은 ${weekday}요일에 방문해 보행량과 카페 입장을 따로 세어 보세요.`
-      : '평일과 주말에 방문해 시간대별 보행량과 카페 입장을 따로 세어 보세요.',
-    competition: '지도에 보이지 않는 카페와 새로 공사하는 매장도 확인하고, 메뉴와 주요 손님이 겹치는지 살펴보세요.',
-  };
-  return <div className="panel checklist"><ul>
-    {order.map(metric => <li key={metric}><label><input type="checkbox" /> <span>{checks[metric]}</span></label></li>)}
-    <li><label><input type="checkbox" /> <span>매물의 층, 보증금, 월세, 관리비와 권리금을 중개사무소에서 확인해 보세요.</span></label></li>
-  </ul></div>;
-}
-
-export default function CafeReport({ area, areas, concerns, openSection, quarter, market, city, onBack, onSwitch, onSection }: {
+export default function CafeReport({ area, areas, concerns, openSection, quarter, market, city, onBack, onSwitch, onSection,
+  savedRentals, onToggleRental, onVisits }: {
   area: Area; areas: Area[]; concerns: Concern[]; openSection: ReportSection; quarter: string;
   market: MarketArea | undefined; city: Record<Concern, number[]>; onBack: () => void;
   onSwitch: (code: string) => void; onSection: (section: ReportSection) => void;
+  savedRentals: Rental[]; onToggleRental: (rental: Rental) => void; onVisits: () => void;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<{ detail?: Detail; error?: string }>();
@@ -152,7 +137,7 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
   }, [openSection, detail]);
 
   const order = [...concerns, ...CONCERNS.filter(item => !concerns.includes(item))];
-  const sections: ReportSection[] = ['overview', ...order, 'rent', 'checklist'];
+  const sections: ReportSection[] = ['overview', ...order, 'rent'];
   const historical = detail?.observations.find(item => item.quarter === offsetQuarter(quarter, -4));
   const txPerStore = historical?.store_count && historical.transaction_count != null ? historical.transaction_count / historical.store_count : null;
   const changes = [
@@ -178,8 +163,7 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
     sales: <Sales detail={detail} city={city.sales} market={market} />,
     demand: <Demand detail={detail} city={city.demand} />,
     competition: <Competition detail={detail} market={market} city={city.competition} />,
-    rent: <CafeLocations detail={detail} />,
-    checklist: <Checklist detail={detail} order={concerns.length ? concerns : order} />,
+    rent: <CafeLocations detail={detail} savedRentals={savedRentals} onToggleRental={onToggleRental} onVisits={onVisits} />,
   } : null;
 
   return <div className="report">

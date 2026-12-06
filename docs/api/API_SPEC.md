@@ -47,6 +47,7 @@
 | GET | `/api/v1/market/overview` | quarter | 자료가 있는 전체 상권의 맞춤 탐색용 요약 지표 |
 | GET | `/api/v1/areas/{area_code}/analysis` | 코드, quarter | 한 상권의 전체 상세 자료 |
 | GET | `/api/v1/areas/{area_code}/nearby-stores` | 기준 매물과 반경 | 거리 순 주변 점포 |
+| POST | `/api/v1/areas/{area_code}/visit-stores` | 기준 매물과 도보 경로 좌표 | 매물 100m 또는 경로 양옆 50m의 카페 |
 | GET | `/api/v1/cafes/{store_id}/brand-menu` | 공단 점포 ID | 해당 브랜드가 공개한 메뉴 및 상품 |
 | POST | `/api/v1/explanations` | 화면 맥락, 필요 시 Bearer | 완료/진행/비활성/자료 부족/실패 |
 
@@ -177,6 +178,14 @@
 - 오류: 다른 상권 매물/알 수 없는 매물은 404, 허용되지 않은 반경은 422.
 - 운영 모드는 기준 매물 주위의 수집 카페를 검색하며 선택한 상권 경계 밖의 점포도 반경에 들어오면 반환한다. 매물이 없는 상권에서는 상세의 `stores`를 사용할 수 있다.
 - 브랜드 자료의 `channel`은 `official_menu` 또는 `gift_catalog`다. 기프트 상품 금액은 매장별 메뉴 가격과 구분한다.
+
+### 답사 경로 주변 카페
+
+`POST /api/v1/areas/{area_code}/visit-stores?quarter=2026Q2`
+
+- 인풋은 해당 상권의 `listing_id`와 출발점부터 매물 방향으로 배열한 `path`다. 각 경로 점은 `[위도, 경도]` 형식이며 2개부터 600개까지 전달한다.
+- 결과는 매물 좌표에서 100m 안에 있거나 도보 경로의 선에서 50m 안에 있는 수집 카페다. `Store`의 `distance_m`은 매물에서의 거리이며, `route_distance_m`에는 경로 선까지의 최단거리를 담는다. 모두 좌표로 계산한 거리이며 경로 선에 가까운 순으로 반환한다.
+- 해당 상권에서 매물을 찾지 못하면 404를 반환한다. 마지막 점이 매물에서 100m를 넘거나, 경로에 매물까지 4km가 넘는 점이 있거나, 전체 길이가 6km를 넘으면 422를 반환한다.
 
 ## 6. 페이지별 해설 생성과 캐시
 

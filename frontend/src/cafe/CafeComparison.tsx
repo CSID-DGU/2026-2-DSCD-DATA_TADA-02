@@ -7,7 +7,7 @@ import {
 import type { Area, Comparison, MarketArea } from '../types';
 import { Histogram, Timeline } from './CafeCharts';
 
-export type ReportSection = 'overview' | Concern | 'rent' | 'checklist';
+export type ReportSection = 'overview' | Concern | 'rent';
 
 function MetricButtons({ value, onChange, label }: { value: Concern; onChange: (metric: Concern) => void; label: string }) {
   return <div className="seg-toggle" role="group" aria-label={label}>{CONCERNS.map(metric =>

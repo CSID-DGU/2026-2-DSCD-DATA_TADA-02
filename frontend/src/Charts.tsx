@@ -173,8 +173,9 @@ export function CompetitionChart({ detail, showForecast = false }: { detail: Det
         <Tooltip labelFormatter={label => typeof label === 'string' ? shortQuarter(label) : label}
           formatter={(value, name, item) => item.dataKey === 'stores' && item.payload?.isForecast && typeof value === 'number'
             ? [`약 ${Math.round(value).toLocaleString('ko-KR')}`, '카페 수 예측 (곳)'] : [formatNumber(value), name]}
-          content={props => <DefaultTooltipContent {...props} payload={props.label === quarter
-            ? props.payload.filter(item => item.dataKey !== 'projectedSales') : props.payload} />} />
+          content={props => <DefaultTooltipContent {...props} payload={props.payload
+            .filter(item => props.label !== quarter || item.dataKey !== 'projectedSales')
+            .map(item => item.dataKey === 'stores' ? { ...item, color: 'var(--grey-700)' } : item)} />} />
         <Bar yAxisId="stores" dataKey="stores" name="카페 수 (곳)" fill={GREY_BAR} radius={[6, 6, 0, 0]} isAnimationActive={false}>
           {data.map(row => <Cell key={row.quarter} fill={row.isForecast ? '#f7fbff' : GREY_BAR}
             stroke={row.isForecast ? '#73849a' : undefined} strokeDasharray={row.isForecast ? '4 3' : undefined} />)}

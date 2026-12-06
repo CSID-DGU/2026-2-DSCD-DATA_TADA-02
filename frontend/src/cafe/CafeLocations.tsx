@@ -4,11 +4,13 @@ import { PYEONG_M2 } from '../concerns.mjs';
 import { LocationCard, StoreCard } from '../LocationStores';
 import { LocationMap, type LocationPoint } from '../Maps';
 import { measure, metricValue, money, percent, rentSummary, usableMonthlyRent } from '../cafeMetrics';
-import type { Detail, Store } from '../types';
+import type { Detail, Rental, Store } from '../types';
 
 const EMPTY_STORES: Store[] = [];
 
-export default function CafeLocations({ detail }: { detail: Detail }) {
+export default function CafeLocations({ detail, savedRentals, onToggleRental, onVisits }: {
+  detail: Detail; savedRentals: Rental[]; onToggleRental: (rental: Rental) => void; onVisits: () => void;
+}) {
   const { area, rentals, stores } = detail;
   const [view, setView] = useState<'rentals' | 'stores'>('rentals');
   const [listing, setListing] = useState('');
@@ -47,9 +49,12 @@ export default function CafeLocations({ detail }: { detail: Detail }) {
       <div><span>매출 대비 월세</span><strong>{rentShare == null ? '자료 없음' : percent(rentShare).replace(/^\+/, '')}</strong><small>카페 한 곳 월평균 매출 기준</small></div>
       <div><span>상권 안에서 위치가 확인된 카페</span><strong>{measure(stores.length, '곳')}</strong><small>서울시 통계상 카페 {measure(detail.current?.store_count, '곳')}</small></div>
     </div>
-    <div className="segmented sub-tabs" role="group" aria-label="임대료와 주변 카페 보기">
-      <button className={view === 'rentals' ? 'active' : ''} aria-pressed={view === 'rentals'} onClick={() => setView('rentals')}>임대 매물 {rentals.length}건</button>
-      <button className={view === 'stores' ? 'active' : ''} aria-pressed={view === 'stores'} onClick={() => setView('stores')}>주변 카페와 메뉴</button>
+    <div className="rental-actions-bar">
+      <div className="segmented sub-tabs" role="group" aria-label="임대료와 주변 카페 보기">
+        <button className={view === 'rentals' ? 'active' : ''} aria-pressed={view === 'rentals'} onClick={() => setView('rentals')}>임대 매물 {rentals.length}건</button>
+        <button className={view === 'stores' ? 'active' : ''} aria-pressed={view === 'stores'} onClick={() => setView('stores')}>주변 카페와 메뉴</button>
+      </div>
+      {savedRentals.length > 0 && <button type="button" className="primary" onClick={onVisits}>답사 후보 보기 ({savedRentals.length})</button>}
     </div>
     {view === 'stores' && <div className="location-filter">
       <label>기준 위치 <select value={listing} onChange={event => selectRental(event.target.value)}>
@@ -64,6 +69,7 @@ export default function CafeLocations({ detail }: { detail: Detail }) {
         {view === 'rentals' ? <>
           <h3>임대 매물 {rentals.length}건</h3>
           {rentals.map(rental => {
+            const isSaved = savedRentals.some(item => item.id === rental.id);
             const { monthly_rent_krw: rent, area_m2: size } = rental;
             const rentPerM2 = usableMonthlyRent(rent) && size != null && size > 0 ? rent / size : null;
             return <LocationCard key={rental.id} id={rental.id} className="rental-row" title={rental.title}
@@ -73,6 +79,8 @@ export default function CafeLocations({ detail }: { detail: Detail }) {
                 {rentPerM2 != null && <p className="muted small">㎡당 {measure(rentPerM2, '원')} / 10평 환산 {money(rentPerM2 * PYEONG_M2 * 10)}</p>}
                 <p className="muted small">{rental.source_name} {rental.observed_at.slice(0, 10)}{rental.is_transfer && ' / 권리금 매물'}</p>
                 <div className="rental-card-actions">
+                  <button type="button" aria-pressed={isSaved} aria-label={`답사 후보 담기: ${rental.title}`}
+                    onClick={() => onToggleRental(rental)}>{isSaved ? '답사 후보에 담김' : '+ 답사 후보 담기'}</button>
                   <button type="button" onClick={() => { selectRental(rental.id); setView('stores'); }}>이 매물 주변 카페 보기</button>
                   {rental.source_url && <a href={rental.source_url} target="_blank" rel="noreferrer">광고 원문 보기 <span aria-hidden="true">↗</span></a>}
                 </div>

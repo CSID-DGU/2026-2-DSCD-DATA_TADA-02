@@ -394,34 +394,6 @@ button[aria-pressed=true]:not(.chip,.concern-card,.rental-name,.link) {
   color: var(--grey-500);
 }
 
-.basket-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--grey-900);
-  color: #fff;
-  font-size: 14px;
-}
-
-.basket-button:hover:not(:disabled) {
-  background: var(--grey-800);
-}
-
-.basket-button b {
-  display: grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: var(--blue-500);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
 .page {
   max-width: 1120px;
   margin: auto;
@@ -1117,10 +1089,6 @@ button[aria-pressed=true]:not(.chip,.concern-card,.rental-name,.link) {
 
   .topbar-meta,.brand small {
     display: none;
-  }
-
-  .basket-button {
-    margin-left: auto;
   }
 
   .hero {
@@ -2456,4 +2424,100 @@ th.active-col .sort-btn b {
 
 .rental-card-actions a:hover {
   background: var(--blue-50);
+}
+
+.rental-actions-bar,
+.visit-heading-links,
+.visit-walk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.rental-actions-bar {
+  justify-content: space-between;
+  margin: 0 0 16px;
+}
+
+.rental-actions-bar .sub-tabs { margin: 0; }
+.rental-card-actions button[aria-pressed="true"] { background: var(--blue-50); color: #164680; }
+
+.rental-visits { max-width: 1120px; margin: 0 auto; }
+.visit-heading { margin: 18px 0 26px; }
+.visit-heading h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); overflow-wrap: anywhere; }
+.visit-heading h1 span { color: var(--blue-600); font-size: .65em; }
+.visit-heading > p { margin: 8px 0; }
+.visit-heading-links a,
+.visit-walk-actions a,
+.visit-place-panel a { color: #174fa8; font-weight: 700; }
+
+.visit-empty { padding: 28px; }
+.visit-empty h1, .visit-empty h2 { margin: 0 0 12px; }
+.visit-controls { padding: 20px 24px; }
+.visit-controls-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.visit-controls h2, .visit-place-panel h2 { margin: 0 0 12px; font-size: 19px; }
+.visit-priorities { margin: 13px 0 0; color: var(--grey-700); font-size: 13px; }
+.visit-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.visit-budget { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.visit-budget label { font-size: 14px; font-weight: 700; }
+.visit-budget output { color: #174480; font-size: 13px; font-weight: 700; }
+.visit-budget input[type="range"] { width: 100%; min-width: 0; min-height: 32px; padding: 0; margin: 0; accent-color: #2265c7; background: transparent; }
+.visit-list-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; margin: 26px 0 10px; }
+.visit-list-heading h2, .visit-list-heading p { margin: 0; }
+
+.visit-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.visit-list { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.visit-list-map { position: sticky; top: 80px; }
+.rental-visits .detail-map { height: clamp(320px, 48vw, 485px); }
+.visit-row, .visit-guide, .visit-place-panel { padding: 17px 20px; }
+.visit-row { scroll-margin-top: 84px; }
+.visit-row-selected { box-shadow: inset 0 0 0 2px var(--blue-600); }
+.visit-row header { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.visit-row header button { flex: none; }
+.visit-row h3 { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 19px; }
+.visit-area { color: #174fa8; font-size: 14px; font-weight: 700; margin: 0; }
+.visit-rent { margin: 9px 0; color: var(--grey-700); }
+.visit-rent strong { color: var(--grey-900); }
+.visit-metrics, .visit-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.visit-metrics > div, .visit-facts > div {
+  flex: 1 1 85px;
+  background: var(--grey-50);
+  padding: 9px 10px;
+  border-radius: 8px;
+}
+.visit-metrics .visit-metric-primary { background: var(--blue-50); color: #163e72; }
+.visit-metrics dt, .visit-facts dt { font-size: 13px; font-weight: 600; }
+.visit-metrics dd, .visit-facts dd { margin: 3px 0 0; font-size: 16px; font-weight: 750; }
+.visit-metrics small { display: block; margin-top: 4px; color: var(--grey-700); line-height: 1.35; font-size: 11px; }
+.visit-facts > div { flex-basis: 100px; }
+.visit-facts dd { word-break: keep-all; }
+
+.visit-guide-column, .visit-map-column { display: grid; gap: 12px; min-width: 0; }
+.visit-guide h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; font-size: 19px; }
+.visit-guide h3 small { padding: 3px 7px; border-radius: 6px; background: var(--blue-50); color: #174480; font-size: 13px; }
+.visit-guide h4 { margin: 0 0 9px; font-size: 16px; }
+.visit-guide p { margin: 8px 0 0; line-height: 1.6; }
+.visit-sales-history { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13px; }
+.visit-sales-history caption { margin-bottom: 6px; text-align: left; font-weight: 700; }
+.visit-sales-history th, .visit-sales-history td { padding: 6px; border-bottom: 1px solid var(--grey-200); text-align: left; }
+.visit-walk { border-top: 1px solid var(--grey-200); margin-top: 16px; padding-top: 14px; }
+.visit-origin { display: grid; gap: 6px; font-size: 14px; }
+.visit-origin select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.visit-walk-actions { margin: 11px 0; }
+.visit-walk-result { color: #5926a6; margin: 8px 0; font-weight: 750; }
+.visit-map-source { margin: 8px 0 0; line-height: 1.6; }
+.visit-map-source a { color: var(--grey-700); }
+#visit-context-map { scroll-margin-top: 72px; }
+.visit-inline-store { min-height: 0; padding: 0; text-align: left; }
+.visit-map-column .location-marker-rental.location-marker-selected .location-marker-symbol { scale: 1.15; }
+
+@media (max-width: 740px) {
+  .visit-layout { grid-template-columns: minmax(0, 1fr); }
+  .visit-list-map { position: static; }
+  .visit-layout-guide .visit-map-column { grid-row: 1; }
+}
+
+@media (max-width: 460px) {
+  .visit-filters { grid-template-columns: minmax(0, 1fr); }
 }

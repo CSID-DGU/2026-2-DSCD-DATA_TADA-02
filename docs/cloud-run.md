@@ -4,7 +4,7 @@
 - 리전: 서울 `asia-northeast3`.
 - 서비스: `data-tada`.
 - 공개 주소: [DATA TADA 서비스](https://data-tada-265941513825.asia-northeast3.run.app).
-- 운영 상태 확인일: 2026-12-03. 리비전 `data-tada-cafe-1203`, 트래픽 100%.
+- 운영 상태 확인일: 2026-12-04. 리비전 `data-tada-cafe-1204-bb55790`, 트래픽 100%.
 - 이미지 저장소: `asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service`.
 - 서버 실행 계정: `data-tada-runtime@data-tada-capstone-20261109.iam.gserviceaccount.com`.
 - 데이터: Supabase의 읽기 전용 상권 통계, 기준 예측, 수집 임대 광고, 카페와 메뉴.
@@ -56,7 +56,7 @@ Supabase 접속 정보는 서버 계정만 읽도록 Secret Manager에 보관한
 ## 배포
 
 ```powershell
-gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261203-297beab --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review '--update-env-vars=LLM_ENABLED=false,LLM_PUBLIC_ACCESS=false'
+gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261204-bb55790 --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review '--update-env-vars=LLM_ENABLED=false,LLM_PUBLIC_ACCESS=false'
 ```
 
 화면과 API는 같은 HTTPS 주소에서 제공한다. 최소 인스턴스는 0개로 설정해 요청이 없을 때 상시 실행을 피하고, 최대 인스턴스는 2개로 제한한다. 사용량에 따라 Cloud Run, Cloud Build, Artifact Registry와 Secret Manager 비용이 발생할 수 있다.
@@ -92,3 +92,7 @@ gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-cap
 2026-11-25에는 `jsw`의 `bd562c0`를 Cloud Build `58bbc936-dda1-48ec-9c53-e96f76f76857`로 빌드해 `data-tada-no-ttl-1125`에 배포했다. 비교 해설의 24시간 유효기간을 제거했다. 검증 주소와 공개 주소의 준비 상태, 기존 비교 및 상세 해설 반환을 확인했다. 공개 트래픽은 새 리비전으로 100% 전환했고 직전 리비전은 `data-tada-public-ai-1124`다.
 
 2026-12-03에는 `jsw`의 `297beab`을 Cloud Build `09576399-71ec-466d-8d0f-d4b76b0de76e`로 빌드했다. `data-tada-cafe-1203`을 검증 주소에 배포한 뒤 기존 공개 주소의 트래픽을 100% 전환했다. 두 주소에서 Supabase 준비 상태, 서울 상권 1,596곳, 결측 후보가 포함된 5곳 비교와 6번째 후보 제한, 성수역 두 분기 예측과 매물 반경 조회, PC 및 모바일 화면을 확인했다. `LLM_ENABLED=false`로 운영하며 브라우저의 해설 요청은 0건이었다. 직전 리비전은 `data-tada-no-ttl-1125`다.
+
+2026-12-04에는 `jsw`의 `251f95d`를 Cloud Build `c07b664f-33cb-447e-98a5-011894dc8c28`로 빌드해 `data-tada-cafe-1204-251f95d`에 배포했다. 검증 주소에서 확인한 뒤 공개 트래픽을 새 리비전에 100% 전환했다. 두 주소에서 Supabase 준비 상태, 서울 상권 1,596곳, 후보 4곳 비교와 최근 추세, 광화문역 점포 수 예측 막대 2개, 임대 카드 4개, 상권 경계와 바깥 음영, 매물 기준 300m 카페 조회를 확인했다. Chrome의 해설 API 요청은 0건이었다. 직전 공개 리비전은 `data-tada-cafe-1203`이다.
+
+같은 날 `jsw`의 `bb55790`을 Cloud Build `443c59aa-4054-4d93-9151-92c291ebf597`로 빌드했다. `data-tada-cafe-1204-bb55790`으로 공개 트래픽 100%를 전환했다. 검증 주소와 공개 주소에서 Supabase 준비 상태, 광화문역 2026년 2분기 실제 점포 수와 3분기 예측 점포 수의 진한 회색 툴팁, 파란 매출 글자와 두 분기 예측 막대 스타일을 Chrome으로 확인했다. 직전 리비전은 `data-tada-cafe-1204-251f95d`이다.

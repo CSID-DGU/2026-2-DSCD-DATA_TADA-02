@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { MenuItem, Store } from './types';
 import './location-stores.css';
 
-function MenuList({ items }: { items: MenuItem[] }) {
+export function MenuList({ items }: { items: MenuItem[] }) {
   return <ul className="store-menu">{items.map((item, index) =>
     <li key={index}>
       {item.source_url

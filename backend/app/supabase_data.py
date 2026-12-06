@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, text
 
 from .config import ROOT, Settings
-from .location_data import CAFE_FIELDS, RENTAL_FIELDS, area_stores, brand_menu, nearby_candidates, rentals_by_area
+from .location_data import CAFE_FIELDS, RENTAL_FIELDS, area_stores, brand_menu, nearby_candidates, rentals_by_area, visit_candidates
 
 CATALOG = text("""
     select area_code as code, name, category, coalesce(district, '') as district,
@@ -167,6 +167,10 @@ class SupabaseData:
     def nearby_candidates(self, code, listing_id, radius):
         with self.engine.connect() as conn:
             return nearby_candidates(conn, code, listing_id, radius)
+
+    def visit_candidates(self, code, listing_id, path):
+        with self.engine.connect() as conn:
+            return visit_candidates(conn, code, listing_id, path)
 
     def brand_menu(self, store_id):
         with self.engine.connect() as conn:
