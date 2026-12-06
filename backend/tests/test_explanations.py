@@ -228,6 +228,8 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
     async def provider(evidence):
         calls.append(evidence)
         return CafeOverviewContent(
+            concern_answers=[{"concern": key, "text": "선택한 기준에서 후보의 차이를 설명합니다."}
+                             for key in evidence["concerns"]],
             paragraphs=["개발용 가상 자료에서는 매출이 높은 곳에 카페도 많습니다."],
             links=[{"target": "sales", "label": "실제 매출 보기"}],
         ), {}
@@ -242,6 +244,7 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
         cached = client.post("/api/v1/explanations", json={**comparison, "area_codes": comparison["area_codes"][::-1]}).json()
         assert cached["cache_hit"] and cached["content"] == first["content"]
         assert first["content"]["links"] == [{"target": "sales", "label": "실제 매출 보기"}]
+        assert [answer["concern"] for answer in first["content"]["concern_answers"]] == ["demand", "sales"]
         assert calls[0]["concerns"] == ["demand", "sales"]
         assert calls[0]["areas"][0]["city_top_percent"]["sales"] is not None
         assert len(calls[0]["areas"][0]["recent_four_quarters"]) == 4
@@ -250,7 +253,8 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
         changed = client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "demand"]}).json()
         assert changed["cache_key"] != first["cache_key"]
         detail = {**comparison, "scope": "detail", "area_codes": ["3120052"], "concerns": []}
-        assert client.post("/api/v1/explanations", json=detail).json()["status"] == "completed"
+        detail_result = client.post("/api/v1/explanations", json=detail).json()
+        assert detail_result["status"] == "completed" and detail_result["content"]["concern_answers"] == []
         facts = calls[2]["areas"][0]
         assert facts["observed_sales"] and facts["forecast_sales"] and facts["customer_distributions"]
         assert "median_10_pyeong_monthly_rent_krw" in facts["rent"]
@@ -262,17 +266,31 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
 def test_cafe_overview_rejects_repeated_links_and_recovers_on_retry(tmp_path):
     async def provider(_):
         return CafeOverviewContent(
+            concern_answers=[
+                {"concern": "sales", "text": "매출 흐름을 설명합니다."},
+                {"concern": "demand", "text": "손님 분포를 설명합니다."},
+            ],
             paragraphs=["개발용 가상 자료 해설입니다."],
             links=[{"target": "sales", "label": "매출 보기"}] * 2,
         ), {}
 
     settings = Settings(database_url=f"sqlite:///{tmp_path / 'invalid-links.db'}", llm_enabled=True,
                         openai_api_key="test", openai_model="test", _env_file=None)
-    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"]}
+    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"], "concerns": ["sales", "demand"]}
     with TestClient(create_app(settings, provider)) as client:
         response = client.post("/api/v1/explanations", json=query)
         assert response.status_code == 502 and response.json()["status"] == "failed"
         assert client.get("/api/v1/areas/3120052/analysis").status_code == 200
+
+        async def incomplete_provider(evidence):
+            result, _ = await provider(evidence)
+            result.links.pop()
+            result.concern_answers.pop()
+            return result, {}
+
+        client.app.state.explanations.provider = incomplete_provider
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 502
 
         async def valid_provider(evidence):
             result, _ = await provider(evidence)

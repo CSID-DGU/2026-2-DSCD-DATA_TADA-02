@@ -329,7 +329,13 @@ class CafeOverviewLink(StrictModel):
     label: str
 
 
+class CafeConcernAnswer(StrictModel):
+    concern: CafeConcern
+    text: str
+
+
 class CafeOverviewContent(StrictModel):
+    concern_answers: list[CafeConcernAnswer]
     paragraphs: list[str]
     links: list[CafeOverviewLink]
 

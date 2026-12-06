@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import type { Concern } from '../cafeMetrics';
+import { METRICS, type Concern } from '../cafeMetrics';
+import { LoadingIndicator } from '../ExplanationPanel';
 
 export type OverviewTarget = Concern | 'rent';
 type Link = { target: OverviewTarget; label: string };
-type Content = { paragraphs: string[]; links: Link[] };
+type Content = { concern_answers: { concern: Concern; text: string }[]; paragraphs: string[]; links: Link[] };
 type Response = {
   status: 'completed' | 'running' | 'disabled' | 'unavailable' | 'failed';
   content?: Content;
@@ -16,6 +17,11 @@ export function focusOverviewTarget(id: string) {
   if (!element) return;
   element.focus({ preventScroll: true });
   element.scrollIntoView({ block: 'start' });
+}
+
+function PendingOverview() {
+  const [startedAt] = useState(() => performance.now());
+  return <LoadingIndicator startedAt={startedAt}>AI 해설을 생성하고 있어요.</LoadingIndicator>;
 }
 
 export default function CafeOverview({ enabled, scope, codes, concerns, quarter, fallback, onNavigate }: {
@@ -51,7 +57,7 @@ export default function CafeOverview({ enabled, scope, codes, concerns, quarter,
 
   const data = load?.key === key ? load.data : undefined;
   if (!enabled) return fallback;
-  if (!data) return <p className="muted" role="status">AI가 표와 차트를 읽고 있어요.</p>;
+  if (!data) return <PendingOverview key={key} />;
   if (data.status !== 'completed' || !data.content) return <>
     {fallback}
     {data.status === 'failed' && <p className="muted small" role="status">
@@ -60,7 +66,14 @@ export default function CafeOverview({ enabled, scope, codes, concerns, quarter,
     </p>}
   </>;
 
+  const answers = data.content.concern_answers ?? [];
   return <div className="cafe-ai-overview">
+    {answers.length > 0 && <ol className="cafe-concern-answers" aria-label="고민 순위별 해설">
+      {answers.map(({ concern, text }, index) => <li key={concern}>
+        <strong>{index + 1}순위 {METRICS[concern].label}</strong>
+        <p>{text}</p>
+      </li>)}
+    </ol>}
     <div className="cafe-ai-copy">{data.content.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
     <div className="cafe-ai-links" role="group" aria-label="해설 근거 바로가기">
       {data.content.links.map(({ target, label }) => <button key={target} type="button" className="link"

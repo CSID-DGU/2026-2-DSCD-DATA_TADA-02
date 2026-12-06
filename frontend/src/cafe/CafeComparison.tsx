@@ -54,11 +54,6 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     return descending ? second - first : first - second;
   });
   const columns = [...concerns, ...CONCERNS.filter(item => !concerns.includes(item))];
-  const primary = concerns[0];
-  const primaryMetric = METRICS[primary];
-  const primaryValues = rows.flatMap(row => row.values[primary] == null ? [] : [row.values[primary]!]);
-  const primaryBest = primaryMetric.lowerIsBetter ? Math.min(...primaryValues) : Math.max(...primaryValues);
-  const top = rows.filter(row => row.values[primary] === primaryBest);
   const quarters = [-3, -2, -1, 0].map(offset => offsetQuarter(quarter, offset));
   const points = quarters.map(q => ({
     quarter: q, ...Object.fromEntries(rows.map(({ area }) => {
@@ -79,14 +74,22 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     </header>
     <section className="panel cafe-summary" aria-labelledby="answer-title">
       <h2 id="answer-title">그래서 어디가 나아요?</h2>
-      <p className="muted small">1순위 / {METRICS[concerns[0]].basis}</p>
+      <p className="muted small">고민 순서 / {concerns.map(item => METRICS[item].label).join(' → ')}</p>
       {aiEnabled && <h3 className="cafe-ai-title">AI 해설</h3>}
       <CafeOverview enabled={aiEnabled} scope="comparison" codes={codes.split(',')} concerns={concerns}
         quarter={quarter} onNavigate={showEvidence} fallback={
-          top.length ? <p><strong>{top.map(row => row.area.name).join(', ')}</strong>{primaryMetric.lowerIsBetter
-            ? '의 카페 수가 후보 중 가장 적어요.' : `의 ${primaryMetric.label} 수치가 후보 중 가장 높아요.`}
-            {' '}<strong>{measure(primaryBest, primaryMetric.unit)}</strong></p>
-            : <p>{quarterLabel(quarter)}에 이 지표의 값이 있는 후보가 없어요.</p>
+          <ol className="cafe-concern-answers" aria-label="고민 순위별 지표 요약">{concerns.map((item, index) => {
+            const { basis, label, lowerIsBetter, unit } = METRICS[item];
+            const values = rows.flatMap(row => row.values[item] == null ? [] : [row.values[item]!]);
+            const best = lowerIsBetter ? Math.min(...values) : Math.max(...values);
+            const leaders = rows.filter(row => row.values[item] === best).map(row => row.area.name);
+            return <li key={item}>
+              <strong>{index + 1}순위 {label}</strong>
+              <p>{leaders.length > 0
+                ? `${values.length > 1 ? (lowerIsBetter ? '가장 적은 후보' : '가장 높은 후보') : '값이 있는 후보'} / ${leaders.join(', ')} / ${basis} ${measure(best, unit)}`
+                : '이 지표의 값을 확인할 수 있는 후보가 없어요.'}</p>
+            </li>;
+          })}</ol>
         } />
     </section>
     <section className="panel" aria-labelledby="table-title">

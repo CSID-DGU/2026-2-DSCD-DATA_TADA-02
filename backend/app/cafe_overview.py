@@ -148,6 +148,10 @@ def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewReq
 
 
 def validate_cafe_overview(content: CafeOverviewContent, evidence: dict):
+    if [answer.concern for answer in content.concern_answers] != evidence["concerns"]:
+        raise ValueError("Expected an answer for every concern, in priority order")
+    if any(not 1 <= len(answer.text.strip()) <= 240 for answer in content.concern_answers):
+        raise ValueError("Empty or oversized concern answer")
     if not 1 <= len(content.paragraphs) <= 3 or any(not p.strip() for p in content.paragraphs):
         raise ValueError("Expected one to three nonempty paragraphs")
     if len("".join(content.paragraphs)) > 850:
