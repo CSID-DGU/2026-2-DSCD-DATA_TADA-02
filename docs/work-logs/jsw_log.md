@@ -1,5 +1,11 @@
 # JSW 작업 로그
 
+## 2026-12-06 최종발표 모델링 1장을 팀 Canva 9쪽에 개별 편집 가능 요소로 반영
+
+- 사용자 확정 지시에 따라 팀 Canva 최종발표 문서(`DAHcxPrIF7o`) 9쪽(`모델링 방법 들어갈 자리`)에 모델링 1장(`예측 모델 구성과 검증 방식`)을 반영했다.
+- `canva-editable-elements` 기준에 맞춰 페이지를 한 장의 이미지로 납작하게 넣지 않고, 10쪽과 동일한 헤더 좌표 및 색상 체계로 네이티브 도형 21개와 네이티브 텍스트 31개를 개별 요소로 구성했다. 순수 시계열 곡선 4종(`build_canva_charts.py`로 생성한 `canva_charts/chart_row1_actual.png`, `chart_row2_baseline.png`, `chart_row3_model.png`, `chart_merged_3lines.png`)만 각각 독립 이미지 요소로 업로드해 배치했다. 기존 9쪽의 `기말발표용` 라벨과 쪽번호 `9`는 유지하고 플레이스홀더 텍스트만 제거했다.
+- Canva 트랜잭션 커밋 전 58개 요소의 구조와 줄바꿈 높이를 검증했고, 저장 후 `export-design` 고해상도 PNG(`rendered_png/canva_slide_09.png`, `Canva_원본/slides_png/slide_09.png`)를 내려받아 겹침, 정렬, 가운뎃점 0건을 시각 검수했다. `edit-design`의 `format_text`는 폰트 패밀리 직접 지정을 지원하지 않아 Canva 기본 한글 폰트로 적용되었으며 실제 렌더링 PNG에서 10쪽과 조화롭게 표시됨을 확인했다.
+
 ## 2026-12-06 최종발표 1장 상단 카드 문구 단순화 및 관측 시점 표현 통일
 
 - 사용자 피드백에 맞춰 1장 상단 두 카드의 복잡한 검증 문구를 걷어내고 원래의 짧은 키워드 카드 형식으로 정리했다.
