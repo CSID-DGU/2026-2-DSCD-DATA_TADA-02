@@ -1,7 +1,6 @@
 from datetime import date
 from math import ceil
 from pathlib import Path
-import re
 from statistics import mean, median
 
 from .analysis import AnalysisService, divide, yoy
@@ -16,17 +15,6 @@ METRICS = ("sales", "demand", "competition")
 AGE_LABELS = ("10대", "20대", "30대", "40대", "50대", "60대 이상")
 WEEKDAY_LABELS = tuple("월화수목금토일")
 TIME_LABELS = ("00~06시", "06~11시", "11~14시", "14~17시", "17~21시", "21~24시")
-
-# Reject raw currency, store count, payment count, or percentage figures in commentary text.
-# Category ranges like "20 ~ 30대", "11 ~ 14시", "1층", "1순위" remain allowed.
-RAW_METRIC_PATTERN = re.compile(
-    r"\d+(?:[.,]\d+)?\s*(?:만\s*원|억\s*원|억|천만\s*원|원|곳|건|%)"
-)
-BOILERPLATE_DISCLAIMER = re.compile(
-    r"(?:점포|카페)\s*수만으로|영업\s*성패를\s*판단|신규\s*점포의\s*성과를\s*판단|"
-    r"비용률은\s*아닙니다|시세로\s*일반화하기\s*어렵"
-)
-
 
 def load_cafe_overview_prompt(scope: str) -> str:
     return "\n\n".join((PROMPTS / f"{name}.md").read_text(encoding="utf-8").strip()
@@ -268,22 +256,15 @@ def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewReq
 def validate_cafe_overview(content: CafeOverviewContent, evidence: dict):
     if [answer.concern for answer in content.concern_answers] != evidence["concerns"]:
         raise ValueError("Expected an answer for every concern, in priority order")
-    if any(not 1 <= len(answer.text.strip()) <= 230 for answer in content.concern_answers):
-        raise ValueError("Empty or oversized concern answer")
-    if not 1 <= len(content.paragraphs) <= 2 or any(not p.strip() for p in content.paragraphs):
-        raise ValueError("Expected one or two nonempty paragraphs")
-    if len("".join(content.paragraphs)) > 450:
-        raise ValueError("Overview too long")
-    passages = [answer.text for answer in content.concern_answers] + content.paragraphs
-    if any(RAW_METRIC_PATTERN.search(text) for text in passages):
-        raise ValueError("Raw metric figures are forbidden in overview commentary")
-    if any(BOILERPLATE_DISCLAIMER.search(text) for text in passages):
-        raise ValueError("Boilerplate disclaimer is forbidden in overview commentary")
+    if any(not answer.text.strip() for answer in content.concern_answers):
+        raise ValueError("Expected nonempty concern answers")
+    if not content.paragraphs or any(not p.strip() for p in content.paragraphs):
+        raise ValueError("Expected nonempty overview paragraphs")
     targets = {link.target for link in content.links}
     if not 1 <= len(content.links) <= 2 or len(targets) != len(content.links):
         raise ValueError("Expected one or two distinct chart links")
     if not targets <= set(evidence["link_targets"]) or any(
-        not 1 <= len(link.label.strip()) <= 45 for link in content.links
+        not link.label.strip() for link in content.links
     ):
         raise ValueError("Invalid chart link")
     if "\u00b7" in content.model_dump_json():

@@ -76,8 +76,8 @@ export default function CafeOverview({ enabled, scope, codes, concerns, quarter,
   if (data.status !== 'completed' || !data.content) return <>
     {fallback}
     {data.status === 'failed' && <p className="muted small" role="status">
-      AI 해설을 불러오지 못했어요.{' '}
-      <button type="button" className="link" onClick={() => setAttempt(value => value + 1)}>다시 시도</button>
+      AI 해설을 불러오지 못했어요. 기본 지표는 계속 볼 수 있어요.{' '}
+      <button type="button" className="link" onClick={() => setAttempt(value => value + 1)}>AI 해설 다시 시도</button>
     </p>}
   </>;
 

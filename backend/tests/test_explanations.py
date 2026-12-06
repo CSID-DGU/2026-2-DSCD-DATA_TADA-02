@@ -306,45 +306,48 @@ def test_cafe_overview_rejects_repeated_links_and_recovers_on_retry(tmp_path):
         assert response.status_code == 200 and response.json()["status"] == "completed"
 
 
-def test_cafe_overview_rejects_raw_metrics_and_boilerplate_disclaimers(tmp_path):
-    settings = Settings(database_url=f"sqlite:///{tmp_path / 'guardrails.db'}", llm_enabled=True,
+def test_cafe_overview_returns_long_commentary_with_metrics_for_five_candidates(tmp_path):
+    long_answer = "기존 카페 월평균 매출은 약 2,320만 원으로 서울 상위 7%입니다. " + "전망과 임대 부담을 함께 살펴볼 만합니다. " * 12
+    long_summary = "같은 후보라도 우선 고민에 따라 먼저 볼 곳과 차선이 달라집니다. " * 16
+
+    async def provider(evidence):
+        assert len(evidence["areas"]) == 5
+        assert any(area["current"]["sales"] is None for area in evidence["areas"])
+        return CafeOverviewContent(
+            concern_answers=[{"concern": "sales", "text": long_answer}],
+            paragraphs=[long_summary],
+            links=[{"target": "sales", "label": "매출 보기"}],
+        ), {}
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'long.db'}", llm_enabled=True,
                         openai_api_key="test", openai_model="test", _env_file=None)
-    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"], "concerns": ["sales", "demand"]}
+    query = {"section": "cafe_overview", "scope": "comparison",
+             "area_codes": ["3120052", "3120104", "3120100", "3120050", "3130310"], "concerns": ["sales"]}
+    with TestClient(create_app(settings, provider)) as client:
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 200
+        assert response.json()["content"]["concern_answers"][0]["text"] == long_answer
+        assert response.json()["content"]["paragraphs"] == [long_summary]
+        assert client.post("/api/v1/explanations", json=query).json()["cache_hit"]
 
-    async def raw_metric_provider(_):
+
+def test_cafe_overview_retries_validation_once_and_caches_the_corrected_result(tmp_path):
+    calls = []
+
+    async def provider(evidence):
+        calls.append(evidence)
         return CafeOverviewContent(
-            concern_answers=[
-                {"concern": "sales", "text": "월평균 매출이 약 2,320만 원으로 상위 7%입니다."},
-                {"concern": "demand", "text": "평일 11 ~ 14시에 20 ~ 30대 결제가 집중됩니다."},
-            ],
+            concern_answers=[] if len(calls) == 1 else [{"concern": "sales", "text": "서울 상위권 매출입니다."}],
             paragraphs=["개발용 가상 자료 해설입니다."],
             links=[{"target": "sales", "label": "매출 보기"}],
         ), {}
 
-    async def boilerplate_provider(_):
-        return CafeOverviewContent(
-            concern_answers=[
-                {"concern": "sales", "text": "매출이 서울 상위권이며 상승 흐름입니다."},
-                {"concern": "demand", "text": "점포 수만으로 경쟁 밀도나 영업 성패를 판단할 수는 없습니다."},
-            ],
-            paragraphs=["개발용 가상 자료 해설입니다."],
-            links=[{"target": "sales", "label": "매출 보기"}],
-        ), {}
-
-    async def clean_provider(_):
-        return CafeOverviewContent(
-            concern_answers=[
-                {"concern": "sales", "text": "서울 최상위권 매출을 유지하며 향후 전망도 상승 흐름입니다."},
-                {"concern": "demand", "text": "평일 11 ~ 14시에 20 ~ 30대 결제가 몰리고 저녁 유동인구는 결제로 덜 이어집니다."},
-            ],
-            paragraphs=["개발용 가상 자료 기준 1층 임대료 부담이 있지만 점심 회전율이 강점입니다."],
-            links=[{"target": "sales", "label": "매출 보기"}],
-        ), {}
-
-    with TestClient(create_app(settings, raw_metric_provider)) as client:
-        assert client.post("/api/v1/explanations", json=query).status_code == 502
-        client.app.state.explanations.provider = boilerplate_provider
-        assert client.post("/api/v1/explanations", json=query).status_code == 502
-        client.app.state.explanations.provider = clean_provider
-        ok = client.post("/api/v1/explanations", json=query)
-        assert ok.status_code == 200 and ok.json()["status"] == "completed"
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'corrected.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"], "concerns": ["sales"]}
+    with TestClient(create_app(settings, provider)) as client:
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 200 and response.json()["status"] == "completed"
+        assert len(calls) == 2
+        assert client.post("/api/v1/explanations", json=query).json()["cache_hit"]
+        assert len(calls) == 2

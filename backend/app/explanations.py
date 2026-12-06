@@ -129,8 +129,9 @@ class ExplanationService:
             "provider_request_id": response._request_id,
         }
 
-    def claim(self, key: str, owner: str, *, detail: bool = False) -> tuple[str, dict]:
+    def claim(self, key: str, owner: str, *, detail: bool = False, attempts: int = 1) -> tuple[str, dict]:
         now = time.time()
+        lease_until = now + self.settings.llm_timeout_seconds * attempts + 20
         sessions = self.db.detail_session if detail else self.db.comparison_session
         with sessions.begin() as session:
             row = session.get(ExplanationRow, key)
@@ -146,11 +147,11 @@ class ExplanationService:
                         ExplanationRow.status == "failed",
                     ),
                 ).values(status="running", owner=owner,
-                         lease_until=now + self.settings.llm_timeout_seconds + 20,
+                         lease_until=lease_until,
                          expires_at=0, payload={}))
                 return ("claimed" if updated.rowcount == 1 else "running"), {}
             session.add(ExplanationRow(key=key, owner=owner, status="running",
-                                      lease_until=now + self.settings.llm_timeout_seconds + 20,
+                                      lease_until=lease_until,
                                       expires_at=0, payload={}))
         return "claimed", {}
 
@@ -222,8 +223,9 @@ class ExplanationService:
                                   detail: bool, content_type=ExplanationContent) -> ExplanationResponse:
         key = common["cache_key"]
         owner = str(uuid.uuid4())
+        attempts = 2 if content_type is CafeOverviewContent else 1
         try:
-            claimed, payload = await asyncio.to_thread(self.claim, key, owner, detail=detail)
+            claimed, payload = await asyncio.to_thread(self.claim, key, owner, detail=detail, attempts=attempts)
         except IntegrityError:
             claimed, payload = "running", {}
         if claimed == "cached":
@@ -233,15 +235,24 @@ class ExplanationService:
             return ExplanationResponse(status="running", retry_after_seconds=2, message="같은 근거의 해설을 생성하고 있습니다.", **common)
         try:
             # Request remains alive through completion: no detached BackgroundTasks on Cloud Run.
-            async with asyncio.timeout(self.settings.llm_timeout_seconds):
+            async with asyncio.timeout(self.settings.llm_timeout_seconds * attempts):
                 async with self.capacity:
-                    with span("llm.generate", model=self.settings.openai_model, prompt_version=common["prompt_version"]):
-                        content, usage = await self.generate(evidence, prompt, content_type)
-                    with span("llm.validate"):
-                        if content_type is CafeOverviewContent:
-                            validate_cafe_overview(content, evidence)
-                        else:
-                            validate_content(content, evidence)
+                    for attempt in range(attempts):
+                        with span("llm.generate", model=self.settings.openai_model, prompt_version=common["prompt_version"]):
+                            content, usage = await self.generate(evidence, prompt, content_type)
+                        with span("llm.validate"):
+                            if content_type is not CafeOverviewContent:
+                                validate_content(content, evidence)
+                                break
+                            try:
+                                validate_cafe_overview(content, evidence)
+                            except ValueError as error:
+                                if attempt:
+                                    raise
+                                event("llm.retry", reason=str(error), model=self.settings.openai_model, **usage)
+                                prompt += f"\n\n직전 응답의 검증 결과: {error}. 해당 항목을 고쳐 전체 응답을 다시 생성합니다."
+                            else:
+                                break
             await asyncio.to_thread(self.finish, key, owner, content, detail=detail)
             event("llm.usage", model=self.settings.openai_model, cache_hit=False, **usage)
             return ExplanationResponse(status="completed", content=content, **common)
