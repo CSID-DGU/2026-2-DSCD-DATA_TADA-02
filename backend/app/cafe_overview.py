@@ -5,7 +5,7 @@ from statistics import mean, median
 
 from .analysis import AnalysisService, divide, yoy
 from .annual_outlook import quarter_index, quarter_label
-from .schemas import CafeOverviewContent, CafeOverviewRequest, CurrentMetrics, Observation, Rental
+from .schemas import CafeOverviewContent, CafeOverviewRequest, CurrentMetrics, Distribution, Observation, Rental
 
 PROMPTS = Path(__file__).with_name("prompts") / "cafe"
 METRICS = ("sales", "demand", "competition")
@@ -35,32 +35,37 @@ def city_position(key: str, value: float | None, values: list) -> int | None:
     return ceil((ahead + 1) / len(values) * 100)
 
 
-def rent_facts(rentals: list[Rental], *, comparison: bool) -> dict:
-    ads = {r.source_url or r.id: r for r in rentals if not comparison or r.floor == "1층"}
+def rent_facts(rentals: list[Rental], monthly_sales: float | None, *, first_floor: bool) -> dict:
+    ads = {r.source_url or r.id: r for r in rentals if not first_floor or r.floor == "1층"}
     rates = [r.monthly_rent_krw / r.area_m2 for r in ads.values()
              if r.area_m2 and r.area_m2 > 0 and r.monthly_rent_krw is not None
              and 0 < r.monthly_rent_krw < 100_000_000]
     deposits = [r.deposit_krw for r in ads.values() if r.deposit_krw is not None and r.deposit_krw >= 0]
     facts = {"listing_count": len(ads), "usable_rent_count": len(rates)}
-    if comparison:
-        facts["average_10_pyeong_monthly_rent_krw"] = mean(rates) * 33.05785 if rates else None
+    if first_floor:
+        ten_pyeong = mean(rates) * 33.05785 if rates else None
+        facts["average_10_pyeong_monthly_rent_krw"] = ten_pyeong
         facts["average_deposit_krw"] = mean(deposits) if deposits else None
     else:
-        facts["median_10_pyeong_monthly_rent_krw"] = median(rates) * 33.05785 if len(rates) >= 3 else None
-        facts["median_monthly_rent_per_m2_krw"] = median(rates) if rates else None
+        ten_pyeong = median(rates) * 33.05785 if len(rates) >= 3 else None
+        facts["median_10_pyeong_monthly_rent_krw"] = ten_pyeong
+    facts["pct_of_monthly_sales_per_cafe"] = divide(ten_pyeong, monthly_sales * 100 if monthly_sales else None)
     return facts
+
+
+def distribution_peaks(distribution: Distribution) -> dict:
+    peaks = {}
+    for group in ("time", "weekday", "age"):
+        bins = [b for b in getattr(distribution, group) if b.value is not None and b.value > 0]
+        highest = max((b.value for b in bins), default=None)
+        peaks[group] = [{"label": b.label, "share_pct": b.share_pct} for b in bins if b.value == highest]
+    return peaks
 
 
 def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewRequest) -> dict:
     comparison = req.scope == "comparison"
     areas = sorted(req.area_codes)
-    query = req.model_copy(update={"area_codes": areas})
-    if comparison:
-        report = analysis.compare(query)
-        items = report.items
-    else:
-        report = analysis.detail(areas[0], req.quarter)
-        items = [report]
+    items = analysis.area_details(areas, req.quarter) if comparison else [analysis.detail(areas[0], req.quarter)]
     market = analysis.market_overview(req.quarter)
     by_code = {row.area_code: row for row in market.items}
     city = {key: [] for key in METRICS}
@@ -75,10 +80,19 @@ def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewReq
     facts = []
     for item in items:
         extras = by_code.get(item.area.code)
-        current = item.metrics if comparison else item.current
+        current = item.current
         now = metrics(extras or current, req.quarter)
-        rents = rent_facts(item.rentals, comparison=comparison)
+        rents = rent_facts(item.rentals, now["sales"], first_floor=True)
         history = [row for row in item.observations if row.quarter <= req.quarter]
+        prior = next((row for row in history if row.quarter == quarter_label(anchor - 4)), None)
+        prior_metrics = metrics(prior, quarter_label(anchor - 4))
+        past_sales = {row.quarter: row.average_sales_krw for row in history}
+        forecast = [
+            {"quarter": point.quarter, "per_cafe_yoy_pct": yoy(
+                point.average_sales_krw, past_sales.get(quarter_label(quarter_index(point.quarter) - 4)))}
+            for point in (item.forecast.points if item.forecast else [])
+            if 1 <= quarter_index(point.quarter) - anchor <= 2
+        ]
         evidence = {
             "area_code": item.area.code, "area_name": item.area.name, "district": item.area.district,
             "current": now,
@@ -87,23 +101,28 @@ def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewReq
                 {"quarter": row.quarter, **metrics(row, row.quarter)}
                 for row in history if row.quarter in recent
             ],
-            "rent": rents,
+            "first_floor_rent": rents,
+            "current_yoy_pct": {key: yoy(now[key], prior_metrics[key]) for key in METRICS},
+            "forecast_sales": forecast,
+            "forecast_per_cafe_mean_yoy_pct": extras.forecast_average_sales_change_pct if extras else None,
+            "peaks": {key: distribution_peaks(value) for key, value in item.demand.items()},
+            "franchise_share_pct": divide(100 * extras.franchise_store_count, now["competition"])
+                if extras and extras.franchise_store_count is not None else None,
+            "opened_store_count": extras.opened_store_count if extras else None,
+            "closed_store_count": extras.closed_store_count if extras else None,
         }
         targets.update(key for key, value in now.items() if value is not None)
         if rents["listing_count"]:
             targets.add("rent")
 
         if not comparison:
-            prior = next((row for row in history if row.quarter == quarter_label(anchor - 4)), None)
             sales_history = [row for row in history
                              if row.total_sales_krw is not None or row.average_sales_krw is not None]
-            has_total = any(row.total_sales_krw is not None for row in sales_history)
-            has_average = any(row.average_sales_krw is not None for row in sales_history)
             recent_sales = [row for row in sales_history if quarter_index(row.quarter) >= anchor - 11]
             if recent_sales and max(quarter_index(row.quarter) for row in recent_sales) >= anchor - 7:
                 sales_history = recent_sales
-            future = {quarter_label(anchor + offset) for offset in (1, 2)}
             evidence.update({
+                "all_floor_rent": rent_facts(item.rentals, now["sales"], first_floor=False),
                 "current_statistics": current.model_dump(mode="json") if current else None,
                 "transactions_per_store_yoy_pct": yoy(
                     current.transactions_per_store if current else None,
@@ -114,18 +133,11 @@ def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewReq
                      "monthly_sales_per_cafe_10k_krw": divide(row.average_sales_krw, 30_000)}
                     for row in sales_history
                 ],
-                "forecast_sales": [
-                    {"quarter": point.quarter, "total_sales_krw": point.total_sales_krw if has_total else None,
-                     "monthly_sales_per_cafe_10k_krw": divide(point.average_sales_krw, 30_000) if has_average else None}
-                    for point in item.forecast.points if point.quarter in future
-                ] if item.forecast and sales_history else [],
                 "customer_distributions": {key: value.model_dump(mode="json") for key, value in item.demand.items()},
                 "observed_store_counts": [
                     {"quarter": row.quarter, "store_count": row.store_count, "total_sales_krw": row.total_sales_krw}
                     for row in history
                 ],
-                "opened_store_count": extras.opened_store_count if extras else None,
-                "closed_store_count": extras.closed_store_count if extras else None,
                 "franchise_store_count": extras.franchise_store_count if extras else None,
                 "mapped_cafe_count": len(item.stores),
             })
@@ -135,14 +147,14 @@ def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewReq
                 targets.add("competition")
             if item.demand:
                 targets.add("demand")
-            if item.stores:
+            if item.stores or item.rentals:
                 targets.add("rent")
         facts.append(evidence)
 
     return {
         "page": {"scope": req.scope, "section": req.section},
         "quarter": req.quarter, "industry_code": req.industry_code, "data_mode": analysis.db.data_mode,
-        "data_versions": {"analysis": report.meta.data_version, "market": market.meta.data_version},
+        "data_versions": {"analysis": [item.meta.data_version for item in items], "market": market.meta.data_version},
         "concerns": req.concerns, "link_targets": sorted(targets), "areas": facts,
     }
 
@@ -150,12 +162,14 @@ def build_cafe_overview_evidence(analysis: AnalysisService, req: CafeOverviewReq
 def validate_cafe_overview(content: CafeOverviewContent, evidence: dict):
     if [answer.concern for answer in content.concern_answers] != evidence["concerns"]:
         raise ValueError("Expected an answer for every concern, in priority order")
-    if any(not 1 <= len(answer.text.strip()) <= 240 for answer in content.concern_answers):
+    if any(not 1 <= len(answer.text.strip()) <= 800 for answer in content.concern_answers):
         raise ValueError("Empty or oversized concern answer")
     if not 1 <= len(content.paragraphs) <= 3 or any(not p.strip() for p in content.paragraphs):
         raise ValueError("Expected one to three nonempty paragraphs")
     if len("".join(content.paragraphs)) > 850:
         raise ValueError("Overview too long")
+    if content.rent_assessment is not None and not 1 <= len(content.rent_assessment.strip()) <= 500:
+        raise ValueError("Empty or oversized rent assessment")
     targets = {link.target for link in content.links}
     if not 1 <= len(content.links) <= 2 or len(targets) != len(content.links):
         raise ValueError("Expected one or two distinct chart links")

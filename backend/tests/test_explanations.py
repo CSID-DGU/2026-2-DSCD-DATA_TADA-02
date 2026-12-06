@@ -1,5 +1,6 @@
 import asyncio
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -231,6 +232,7 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
             concern_answers=[{"concern": key, "text": "선택한 기준에서 후보의 차이를 설명합니다."}
                              for key in evidence["concerns"]],
             paragraphs=["개발용 가상 자료에서는 매출이 높은 곳에 카페도 많습니다."],
+            rent_assessment="1층 매물의 월세와 보증금을 비교했습니다.",
             links=[{"target": "sales", "label": "실제 매출 보기"}],
         ), {}
 
@@ -248,7 +250,7 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
         assert calls[0]["concerns"] == ["demand", "sales"]
         assert calls[0]["areas"][0]["city_top_percent"]["sales"] is not None
         assert len(calls[0]["areas"][0]["recent_four_quarters"]) == 4
-        assert "average_10_pyeong_monthly_rent_krw" in calls[0]["areas"][0]["rent"]
+        assert "average_10_pyeong_monthly_rent_krw" in calls[0]["areas"][0]["first_floor_rent"]
 
         changed = client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "demand"]}).json()
         assert changed["cache_key"] != first["cache_key"]
@@ -257,7 +259,16 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
         assert detail_result["status"] == "completed" and detail_result["content"]["concern_answers"] == []
         facts = calls[2]["areas"][0]
         assert facts["observed_sales"] and facts["forecast_sales"] and facts["customer_distributions"]
-        assert "median_10_pyeong_monthly_rent_krw" in facts["rent"]
+        assert "median_10_pyeong_monthly_rent_krw" in facts["all_floor_rent"]
+        for key in ("forecast_sales", "peaks", "first_floor_rent", "current_yoy_pct", "franchise_share_pct"):
+            assert facts[key] == calls[0]["areas"][0][key]
+        assert facts["peaks"]["transactions"]["time"]
+        by_quarter = {row["quarter"]: row["monthly_sales_per_cafe_10k_krw"] for row in facts["observed_sales"]}
+        detail_data = client.get("/api/v1/areas/3120052/analysis").json()
+        point = detail_data["forecast"]["points"][0]
+        previous = f"{int(point['quarter'][:4]) - 1}{point['quarter'][4:]}"
+        assert facts["forecast_sales"][0]["per_cafe_yoy_pct"] == pytest.approx(
+            (point["average_sales_krw"] / 30_000 / by_quarter[previous] - 1) * 100)
         assert client.post("/api/v1/explanations", json={**detail, "area_codes": ["3130310"]}).json()["status"] == "unavailable"
         assert client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "sales"]}).status_code == 422
         assert len(calls) == 3
@@ -271,6 +282,7 @@ def test_cafe_overview_rejects_repeated_links_and_recovers_on_retry(tmp_path):
                 {"concern": "demand", "text": "손님 분포를 설명합니다."},
             ],
             paragraphs=["개발용 가상 자료 해설입니다."],
+            rent_assessment=None,
             links=[{"target": "sales", "label": "매출 보기"}] * 2,
         ), {}
 
