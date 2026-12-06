@@ -334,13 +334,9 @@ class CafeConcernAnswer(StrictModel):
     text: str
 
 
-class CafeOverviewDraft(StrictModel):
+class CafeOverviewContent(StrictModel):
     concern_answers: list[CafeConcernAnswer]
     paragraphs: list[str]
-    rent_assessment: str | None
-
-
-class CafeOverviewContent(CafeOverviewDraft):
     links: list[CafeOverviewLink]
 
 

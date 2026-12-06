@@ -112,13 +112,10 @@ class AnalysisService:
             missing_reason=None if current is not None else "선택한 분기의 카페 통계가 없습니다.",
         )
 
-    def area_details(self, codes: list[str], quarter: str) -> list[DetailResponse]:
-        areas = [self.area(code) for code in codes]
-        snapshots = self.db.snapshots(codes, quarter)
-        return [self._detail(area, quarter, snapshots.get(area.code)) for area in areas]
-
     def compare(self, query: QueryContext) -> ComparisonResponse:
-        details = self.area_details(query.area_codes, query.quarter)
+        areas = [self.area(code) for code in query.area_codes]
+        snapshots = self.db.snapshots(query.area_codes, query.quarter)
+        details = [self._detail(area, query.quarter, snapshots.get(area.code)) for area in areas]
         return ComparisonResponse(meta=details[0].meta, items=[
             ComparisonItem(area=d.area, metrics=d.current, rentals=d.rentals, missing_reason=d.missing_reason, observations=d.observations)
             for d in details

@@ -18,7 +18,7 @@ from .detail_explanations import (
     build_detail_evidence, detail_key, detail_tab, has_detail_data,
     load_detail_prompt, prompt_version as detail_prompt_version,
 )
-from .schemas import CafeOverviewContent, CafeOverviewDraft, CafeOverviewRequest, ExplanationContent, ExplanationRequest, ExplanationResponse
+from .schemas import CafeOverviewContent, CafeOverviewRequest, ExplanationContent, ExplanationRequest, ExplanationResponse
 from .telemetry import event, span
 
 DETAIL_PROMPT_VERSION = "detail-pending"
@@ -118,21 +118,12 @@ class ExplanationService:
             model=self.settings.openai_model,
             input=[{"role": "system", "content": prompt},
                    {"role": "user", "content": json.dumps(inputs, ensure_ascii=False)}],
-            text_format=CafeOverviewDraft if content_type is CafeOverviewContent else content_type,
-            max_output_tokens=3000, store=False,
+            text_format=content_type, max_output_tokens=3000, store=False,
         )
         if response.status != "completed" or response.output_parsed is None:
             raise ValueError("Refused or incomplete provider response")
         usage = response.usage
-        content = response.output_parsed
-        if isinstance(content, CafeOverviewDraft):
-            labels = {"sales": "매출", "demand": "손님", "competition": "카페 수", "rent": "임대료"}
-            targets = dict.fromkeys([*evidence["concerns"], *evidence["link_targets"]])
-            available = [key for key in targets if key in evidence["link_targets"]]
-            content = CafeOverviewContent(**content.model_dump(), links=[
-                {"target": key, "label": labels[key]} for key in available[:2]
-            ])
-        return content, {
+        return response.output_parsed, {
             "input_tokens": usage.input_tokens if usage else None,
             "output_tokens": usage.output_tokens if usage else None,
             "provider_request_id": response._request_id,

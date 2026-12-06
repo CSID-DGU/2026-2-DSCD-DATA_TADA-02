@@ -114,7 +114,7 @@ function Competition({ detail, market, city }: { detail: Detail; market: MarketA
   </>;
 }
 
-function showChart(target: Concern | 'rent') {
+function showChart(target: Concern) {
   const id = document.getElementById(`chart-${target}`) ? `chart-${target}` : `sec-${target}`;
   focusOverviewTarget(id);
 }
@@ -128,7 +128,7 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
 }) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<{ detail?: Detail; error?: string }>();
-  const chartJump = useRef<Concern | 'rent' | null>(null);
+  const chartJump = useRef<Concern | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -152,7 +152,7 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
     return () => cancelAnimationFrame(frame);
   }, [openSection, detail]);
 
-  const showEvidence = (target: Concern | 'rent') => {
+  const showEvidence = (target: Concern) => {
     if (target === openSection) {
       showChart(target);
       return;

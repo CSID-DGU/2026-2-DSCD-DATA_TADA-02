@@ -1,5 +1,12 @@
 # JSW 작업 로그
 
+## 2026-12-07 AI 종합해설 이전 버전(0790f68) 롤백
+
+- 보강 배포(`becf45b`, `data-tada-rich-1207-ad1f94`)의 해설이 과도하게 길어지고 세부 수치 나열로 되돌아갔다는 사용자 지적에 따라 Cloud Run 공개 트래픽 100%를 직전 안정 리비전 `data-tada-ai-table-1206-0790f68`로 즉시 전환하고 저장소 소스도 `0790f68`(`c8f0c5f`) 기준으로 복원했다.
+- 주요 복원 파일: `backend/app/analysis.py`, `backend/app/cafe_overview.py`, `backend/app/explanations.py`, `backend/app/prompts/cafe/*.md`, `backend/app/schemas.py`, `backend/tests/test_explanations.py`, `docs/api/API_SPEC.md`, `frontend/src/cafe/CafeComparison.tsx`, `frontend/src/cafe/CafeOverview.tsx`, `frontend/src/cafe/CafeReport.tsx`, `docs/cloud-run.md`.
+- 검증 결과: 운영 주소 `/health/ready` HTTP 200 및 기존 표 기반 해설(`prompt_version: cafe-overview-ac3e8f42c2920e52`) 반환 확인, 로컬 `pytest backend/tests/test_explanations.py` 10건 통과, 프런트엔드 테스트 16건과 `npm run build` 통과.
+- 후속 작업: 수치를 늘리지 않고 간결함을 유지하면서 판단에 필요한 핵심 맥락만 보강하는 새 설계안을 사용자와 먼저 합의한 뒤 반영한다.
+
 ## 2026-12-07 상권 판단 해설 운영 배포
 
 - 소스 `becf45b`, Cloud Build `ad1f9448-1c2f-48c6-ba3c-560668506c73`. 새 리비전의 검증 주소에서 실제 비교 2건과 상세 1건을 생성했다. 네 후보에서 매출 우선이면 강남역과 광화문역, 점포 수 우선이면 망원역과 성수역을 우선 후보와 차선으로 설명했다.

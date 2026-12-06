@@ -62,11 +62,7 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     })),
   }));
   const chooseMetric = (item: Concern) => { setMetric(item); setDescending(!METRICS[item].lowerIsBetter); };
-  const showEvidence = (concern: Concern | 'rent') => {
-    if (concern === 'rent') {
-      focusOverviewTarget('rent-title');
-      return;
-    }
+  const showEvidence = (concern: Concern) => {
     chooseMetric(concern);
     focusOverviewTarget('table-title');
   };

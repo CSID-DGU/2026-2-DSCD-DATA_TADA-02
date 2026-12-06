@@ -262,7 +262,7 @@
 
 같은 해설 엔드포인트에 `section: "cafe_overview"`를 보낸다. `scope`가 `comparison`이면 후보 2~5곳과 고민 1~3개를, `detail`이면 상권 1곳과 고민 0~3개를 보낸다. `concerns`는 사용자 우선순위대로 `sales`, `demand`, `competition` 중 고른 항목을 담는다.
 
-- 완료 시 `content.concern_answers`에는 선택한 고민별 `{ "concern": "sales", "text": "..." }`를 입력 순서대로 반환한다. `content.paragraphs`는 종합 판단이며 `content.rent_assessment`는 임대 조건 해석 또는 null이다. 비교와 상세 화면은 각 행의 제목으로 이동한다. 기존 API 소비자를 위해 서버가 사용 가능한 대상에서 `content.links`의 target과 label을 구성한다.
+- 완료 시 `content.concern_answers`에는 선택한 고민별 `{ "concern": "sales", "text": "..." }`를 입력 순서대로 반환한다. `content.paragraphs`에는 종합 해석 문단, `content.links`에는 `{ "target": "sales", "label": "실제 매출 비교 보기" }` 형식의 근거 바로가기 한두 개가 들어간다.
 - `target`은 `sales`, `demand`, `competition`, `rent` 중 데이터가 있는 항목으로 제한한다. 비교 화면은 비교 기준을 바꾸고 비교표로 이동하거나 임대 비교표로 이동한다. 상세 화면은 해당 차트나 영역으로 이동한다.
 - 서버에서 화면에 대응하는 비교, 상세, 서울 전체 자료를 읽어 해설을 생성한다. 같은 상권 집합이라도 고민 순서가 달라지면 새 캐시를 사용한다. 상태 처리와 접근 제어는 위와 같다.
 

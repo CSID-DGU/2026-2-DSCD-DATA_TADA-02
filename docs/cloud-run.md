@@ -4,7 +4,7 @@
 - 리전: 서울 `asia-northeast3`.
 - 서비스: `data-tada`.
 - 공개 주소: [DATA TADA 서비스](https://data-tada-265941513825.asia-northeast3.run.app).
-- 운영 상태 확인일: 2026-12-07. 리비전 `data-tada-rich-1207-ad1f94`, 트래픽 100%.
+- 운영 상태 확인일: 2026-12-07. 리비전 `data-tada-ai-table-1206-0790f68`, 트래픽 100% (직전 리비전 `data-tada-rich-1207-ad1f94`에서 롤백).
 - 이미지 저장소: `asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service`.
 - 서버 실행 계정: `data-tada-runtime@data-tada-capstone-20261109.iam.gserviceaccount.com`.
 - 데이터: Supabase의 읽기 전용 상권 통계, 기준 예측, 수집 임대 광고, 카페와 메뉴.
@@ -105,3 +105,5 @@ gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-cap
 후속 수정 `d18f8fa`를 Cloud Build `55627ccb-6e00-47dd-8ae4-95d939e2d914`로 빌드했다. 검증 주소에서 같은 두 후보의 1순위를 매출로 두고 2순위와 3순위를 교환해 실제 답변 순서와 서로 다른 저장본을 확인했다. 성수역 상세의 카페 수와 손님 답변 순서 및 두 화면에서 생성 중 `2초 경과` 표시를 확인했다. `data-tada-ai-priority-1206-d18f8fa`로 공개 트래픽 100%를 전환했고 공개 주소 모바일 너비에서 비교와 상세의 고민별 해설 및 저장본 재사용을 확인했다. 직전 공개 리비전은 `data-tada-ai-overview-1206-2eba08c`다.
 
 후속 수정 `0790f68`은 Cloud Build `86f45405-6dd1-4890-98c3-97ba094486be`로 빌드해 `data-tada-ai-table-1206-0790f68`에 공개 트래픽 100%를 전환했다. 검증 주소의 데스크톱과 공개 주소의 모바일 너비에서 세 고민의 표 행 구분, 종합 판단, 별도 링크 제거를 확인했다. 세 고민 제목을 각각 눌러 비교 지표 전환과 상세 차트 이동을 확인했다. 직전 공개 리비전은 `data-tada-ai-priority-1206-d18f8fa`다.
+
+2026-12-07에는 보강본 `becf45b`(`data-tada-rich-1207-ad1f94`)의 해설이 과도하게 길고 세부 수치 나열로 흐른다는 사용자 지적에 따라 공개 트래픽 100%를 `data-tada-ai-table-1206-0790f68`로 즉시 롤백했다. 롤백 직후 `/health/ready` HTTP 200과 기존 표 기반 해설(`prompt_version: cafe-overview-ac3e8f42c2920e52`) 반환을 확인했다.

@@ -4,7 +4,7 @@ import { METRICS, type Concern } from '../cafeMetrics';
 import { LoadingIndicator } from '../ExplanationPanel';
 
 type ConcernAnswer = { concern: Concern; text: string };
-type Content = { concern_answers: ConcernAnswer[]; paragraphs: string[]; rent_assessment?: string | null };
+type Content = { concern_answers: ConcernAnswer[]; paragraphs: string[] };
 type Response = {
   status: 'completed' | 'running' | 'disabled' | 'unavailable' | 'failed';
   content?: Content;
@@ -23,8 +23,8 @@ function PendingOverview() {
   return <LoadingIndicator startedAt={startedAt}>AI 해설을 생성하고 있어요.</LoadingIndicator>;
 }
 
-export function ConcernAnswers({ answers, label, onNavigate, rentAssessment }: {
-  answers: ConcernAnswer[]; label: string; onNavigate: (target: Concern | 'rent') => void; rentAssessment?: string | null;
+export function ConcernAnswers({ answers, label, onNavigate }: {
+  answers: ConcernAnswer[]; label: string; onNavigate: (concern: Concern) => void;
 }) {
   return <table className="cafe-concern-answers" aria-label={label}>
     <tbody>{answers.map(({ concern, text }, index) => <tr key={concern}>
@@ -35,18 +35,13 @@ export function ConcernAnswers({ answers, label, onNavigate, rentAssessment }: {
         </button>
       </th>
       <td>{text}</td>
-    </tr>)}
-      {rentAssessment && <tr>
-        <th scope="row"><button type="button" className="link cafe-concern-link" onClick={() => onNavigate('rent')}>임대 조건</button></th>
-        <td>{rentAssessment}</td>
-      </tr>}
-    </tbody>
+    </tr>)}</tbody>
   </table>;
 }
 
 export default function CafeOverview({ enabled, scope, codes, concerns, quarter, fallback, onNavigate }: {
   enabled: boolean; scope: 'comparison' | 'detail'; codes: string[]; concerns: Concern[]; quarter: string;
-  fallback: ReactNode; onNavigate: (target: Concern | 'rent') => void;
+  fallback: ReactNode; onNavigate: (concern: Concern) => void;
 }) {
   const body = JSON.stringify({ scope, section: 'cafe_overview', area_codes: [...codes].sort(), concerns, quarter });
   const [attempt, setAttempt] = useState(0);
@@ -88,10 +83,9 @@ export default function CafeOverview({ enabled, scope, codes, concerns, quarter,
 
   const answers = data.content.concern_answers ?? [];
   return <div className="cafe-ai-overview">
-    {(answers.length > 0 || data.content.rent_assessment) && <ConcernAnswers answers={answers} label="고민 순위별 해설"
-      onNavigate={onNavigate} rentAssessment={data.content.rent_assessment} />}
+    {answers.length > 0 && <ConcernAnswers answers={answers} label="고민 순위별 해설" onNavigate={onNavigate} />}
     <div className="cafe-ai-copy">
-      <h4>종합 판단</h4>
+      {answers.length > 0 && <h4>종합 판단</h4>}
       {data.content.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
     </div>
   </div>;
