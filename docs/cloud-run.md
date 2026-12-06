@@ -4,7 +4,7 @@
 - 리전: 서울 `asia-northeast3`.
 - 서비스: `data-tada`.
 - 공개 주소: [DATA TADA 서비스](https://data-tada-265941513825.asia-northeast3.run.app).
-- 운영 상태 확인일: 2026-12-06. 리비전 `data-tada-ai-overview-1206-2eba08c`, 트래픽 100%.
+- 운영 상태 확인일: 2026-12-06. 리비전 `data-tada-ai-priority-1206-d18f8fa`, 트래픽 100%.
 - 이미지 저장소: `asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service`.
 - 서버 실행 계정: `data-tada-runtime@data-tada-capstone-20261109.iam.gserviceaccount.com`.
 - 데이터: Supabase의 읽기 전용 상권 통계, 기준 예측, 수집 임대 광고, 카페와 메뉴.
@@ -57,7 +57,7 @@ Supabase 접속 정보는 서버 계정만 읽도록 Secret Manager에 보관한
 ## 배포
 
 ```powershell
-gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261206-2eba08c --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review '--update-env-vars=LLM_ENABLED=true,LLM_PUBLIC_ACCESS=true,OPENAI_MODEL=gpt-6.1-terra'
+gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261206-d18f8fa --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review '--update-env-vars=LLM_ENABLED=true,LLM_PUBLIC_ACCESS=true,OPENAI_MODEL=gpt-6.1-terra'
 ```
 
 화면과 API는 같은 HTTPS 주소에서 제공한다. 최소 인스턴스는 0개로 설정해 요청이 없을 때 상시 실행을 피하고, 최대 인스턴스는 2개로 제한한다. 사용량에 따라 Cloud Run, Cloud Build, Artifact Registry와 Secret Manager 비용이 발생할 수 있다.
@@ -101,3 +101,5 @@ gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-cap
 2026-12-06에는 답사 기능의 서비스 소스 `0291ca2`를 Cloud Build `e593d6ea-df06-4f6a-b935-54ddd6213714`로 빌드했다. `data-tada-visit-1206-0291ca2`의 검증 주소에서 확인한 뒤 공개 트래픽을 100% 전환했다. 두 주소 모두 Supabase 준비 상태와 LLM 비활성, 성수역과 망원 후보의 실매물 2건 담기, 세 가지 고민의 선택 순서와 카드 표시, 성수역 출구의 실제 도보 경로 44.9m, 매물 반경 100m 내 카페 7곳과 카카오맵 도보 링크를 확인했다. 직전 공개 리비전은 `data-tada-cafe-1204-bb55790`이다.
 
 같은 날 `jsw`의 `2eba08c`를 Cloud Build `54fc5ef7-966a-48fb-8d2d-98a27dc500b5`로 빌드해 `data-tada-ai-overview-1206-2eba08c`의 공개 트래픽을 100%로 전환했다. 검증 주소에서 성수역과 연남동(홍대)의 후보 비교 해설은 약 17초, 성수역 상세 해설은 약 9초에 실제 생성됐다. 공개 주소에서는 두 저장본 반환, Supabase 준비 상태, 성수역 예측과 임대 매물 조회, 인증 없는 `/metrics`의 HTTP 401을 확인했다. 검증 주소의 데스크톱과 공개 주소의 모바일 너비에서 실제 해설의 매출 바로가기를 눌러 비교표와 상세 매출 차트에 도달했다. 직전 공개 리비전은 `data-tada-visit-1206-0291ca2`다.
+
+후속 수정 `d18f8fa`를 Cloud Build `55627ccb-6e00-47dd-8ae4-95d939e2d914`로 빌드했다. 검증 주소에서 같은 두 후보의 1순위를 매출로 두고 2순위와 3순위를 교환해 실제 답변 순서와 서로 다른 저장본을 확인했다. 성수역 상세의 카페 수와 손님 답변 순서 및 두 화면에서 생성 중 `2초 경과` 표시를 확인했다. `data-tada-ai-priority-1206-d18f8fa`로 공개 트래픽 100%를 전환했고 공개 주소 모바일 너비에서 비교와 상세의 고민별 해설 및 저장본 재사용을 확인했다. 직전 공개 리비전은 `data-tada-ai-overview-1206-2eba08c`다.
