@@ -249,6 +249,8 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
         assert calls[0]["areas"][0]["city_top_percent"]["sales"] is not None
         assert len(calls[0]["areas"][0]["recent_four_quarters"]) == 4
         assert "average_10_pyeong_monthly_rent_krw" in calls[0]["areas"][0]["rent"]
+        assert "forecast_yoy_pct" in calls[0]["areas"][0]
+        assert "store_structure" in calls[0]["areas"][0]
 
         changed = client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "demand"]}).json()
         assert changed["cache_key"] != first["cache_key"]
@@ -257,7 +259,9 @@ def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_pat
         assert detail_result["status"] == "completed" and detail_result["content"]["concern_answers"] == []
         facts = calls[2]["areas"][0]
         assert facts["observed_sales"] and facts["forecast_sales"] and facts["customer_distributions"]
+        assert "customer_peaks" in facts and "forecast_yoy_by_quarter" in facts
         assert "median_10_pyeong_monthly_rent_krw" in facts["rent"]
+        assert "first_floor" in facts["rent"]
         assert client.post("/api/v1/explanations", json={**detail, "area_codes": ["3130310"]}).json()["status"] == "unavailable"
         assert client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "sales"]}).status_code == 422
         assert len(calls) == 3
@@ -300,3 +304,47 @@ def test_cafe_overview_rejects_repeated_links_and_recovers_on_retry(tmp_path):
         client.app.state.explanations.provider = valid_provider
         response = client.post("/api/v1/explanations", json=query)
         assert response.status_code == 200 and response.json()["status"] == "completed"
+
+
+def test_cafe_overview_rejects_raw_metrics_and_boilerplate_disclaimers(tmp_path):
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'guardrails.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"], "concerns": ["sales", "demand"]}
+
+    async def raw_metric_provider(_):
+        return CafeOverviewContent(
+            concern_answers=[
+                {"concern": "sales", "text": "월평균 매출이 약 2,320만 원으로 상위 7%입니다."},
+                {"concern": "demand", "text": "평일 11 ~ 14시에 20 ~ 30대 결제가 집중됩니다."},
+            ],
+            paragraphs=["개발용 가상 자료 해설입니다."],
+            links=[{"target": "sales", "label": "매출 보기"}],
+        ), {}
+
+    async def boilerplate_provider(_):
+        return CafeOverviewContent(
+            concern_answers=[
+                {"concern": "sales", "text": "매출이 서울 상위권이며 상승 흐름입니다."},
+                {"concern": "demand", "text": "점포 수만으로 경쟁 밀도나 영업 성패를 판단할 수는 없습니다."},
+            ],
+            paragraphs=["개발용 가상 자료 해설입니다."],
+            links=[{"target": "sales", "label": "매출 보기"}],
+        ), {}
+
+    async def clean_provider(_):
+        return CafeOverviewContent(
+            concern_answers=[
+                {"concern": "sales", "text": "서울 최상위권 매출을 유지하며 향후 전망도 상승 흐름입니다."},
+                {"concern": "demand", "text": "평일 11 ~ 14시에 20 ~ 30대 결제가 몰리고 저녁 유동인구는 결제로 덜 이어집니다."},
+            ],
+            paragraphs=["개발용 가상 자료 기준 1층 임대료 부담이 있지만 점심 회전율이 강점입니다."],
+            links=[{"target": "sales", "label": "매출 보기"}],
+        ), {}
+
+    with TestClient(create_app(settings, raw_metric_provider)) as client:
+        assert client.post("/api/v1/explanations", json=query).status_code == 502
+        client.app.state.explanations.provider = boilerplate_provider
+        assert client.post("/api/v1/explanations", json=query).status_code == 502
+        client.app.state.explanations.provider = clean_provider
+        ok = client.post("/api/v1/explanations", json=query)
+        assert ok.status_code == 200 and ok.json()["status"] == "completed"
