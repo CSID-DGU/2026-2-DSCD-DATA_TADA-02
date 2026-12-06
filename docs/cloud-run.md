@@ -4,12 +4,13 @@
 - 리전: 서울 `asia-northeast3`.
 - 서비스: `data-tada`.
 - 공개 주소: [DATA TADA 서비스](https://data-tada-265941513825.asia-northeast3.run.app).
-- 운영 상태 확인일: 2026-12-04. 리비전 `data-tada-cafe-1204-bb55790`, 트래픽 100%.
+- 운영 상태 확인일: 2026-12-07. 리비전 `data-tada-retry-1207-367ac2`, 트래픽 100%. 직전 공개 리비전은 `data-tada-ai-table-1206-0790f68`이다.
 - 이미지 저장소: `asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service`.
 - 서버 실행 계정: `data-tada-runtime@data-tada-capstone-20261109.iam.gserviceaccount.com`.
 - 데이터: Supabase의 읽기 전용 상권 통계, 기준 예측, 수집 임대 광고, 카페와 메뉴.
-- LLM: 비활성. 14주차 화면은 수치와 차트를 제공하며 해설 API를 요청하지 않는다.
+- LLM: 활성. 후보 비교와 상세에서 GPT-6.1 Terra가 고민별 해설과 종합 판단을 제공한다. 표의 고민 제목을 누르면 비교 기준을 바꾸거나 상세 차트로 이동한다.
 - 매출, 결제 빈도, 카페 수 중 고민을 고른 뒤 지도나 목록에서 상권을 선택한다. 임대 비교와 입지 상세에서는 매물 원문 링크와 기준 매물 반경 내 카페를 제공한다.
+- 상세 분석의 임대 탭에서 여러 상권의 매물을 답사 후보로 담는다. 월세와 보증금을 기준으로 후보를 좁히고, 매물별 안내에서 선택한 고민 순서대로 매출, 손님, 점포 수에 관한 관찰 항목을 본다. 손님 안내에서 역 출구나 주변 시설부터 매물까지의 도보 경로를 열 수 있다.
 
 후보는 2~5개까지 비교한다. 비교표와 서울 분포, 최근 4분기 추세가 처음에 보여주는 기준은 사용자가 고른 1순위 고민이다.
 
@@ -32,8 +33,8 @@ gcloud builds submit . --tag=asia-northeast3-docker.pkg.dev/data-tada-capstone-2
 | `APP_ENV` | `production` |
 | `DATA_MODE` | `supabase` |
 | `SEED_ON_START` | `false` |
-| `LLM_ENABLED` | `false` |
-| `LLM_PUBLIC_ACCESS` | `false` |
+| `LLM_ENABLED` | `true` |
+| `LLM_PUBLIC_ACCESS` | `true` |
 | `OPENAI_MODEL` | `gpt-6.1-terra` |
 | `LLM_TIMEOUT_SECONDS` | `75` |
 | `OPENAI_API_KEY` | Secret Manager의 `data-tada-openai-api-key` 버전 1 |
@@ -56,12 +57,12 @@ Supabase 접속 정보는 서버 계정만 읽도록 Secret Manager에 보관한
 ## 배포
 
 ```powershell
-gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261204-bb55790 --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review '--update-env-vars=LLM_ENABLED=false,LLM_PUBLIC_ACCESS=false'
+gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-capstone-20261109/data-tada/service:20261206-0790f68 --project=data-tada-capstone-20261109 --region=asia-northeast3 --no-traffic --tag=review '--update-env-vars=LLM_ENABLED=true,LLM_PUBLIC_ACCESS=true,OPENAI_MODEL=gpt-6.1-terra'
 ```
 
 화면과 API는 같은 HTTPS 주소에서 제공한다. 최소 인스턴스는 0개로 설정해 요청이 없을 때 상시 실행을 피하고, 최대 인스턴스는 2개로 제한한다. 사용량에 따라 Cloud Run, Cloud Build, Artifact Registry와 Secret Manager 비용이 발생할 수 있다.
 
-후속 배포는 이미지 태그를 새 빌드에 맞춘다. 검증 주소의 `/health/ready`와 `/api/v1/config`에서 Supabase 준비 상태와 LLM 비활성을 확인한다. 후보 선택, 비교, 상세 분석에서 실데이터가 보이고 해설 요청이 없으면 공개 트래픽을 전환한다.
+후속 배포는 이미지 태그를 새 빌드에 맞춘다. 검증 주소의 `/health/ready`와 `/api/v1/config`에서 Supabase 준비 상태와 LLM 활성 상태를 확인한다. 후보 비교와 상세 종합해설이 생성되고 근거 바로가기가 해당 표나 차트로 이동하는 것을 확인한 뒤 공개 트래픽을 전환한다.
 
 ## 배포 확인
 
@@ -96,3 +97,13 @@ gcloud run deploy data-tada --image=asia-northeast3-docker.pkg.dev/data-tada-cap
 2026-12-04에는 `jsw`의 `251f95d`를 Cloud Build `c07b664f-33cb-447e-98a5-011894dc8c28`로 빌드해 `data-tada-cafe-1204-251f95d`에 배포했다. 검증 주소에서 확인한 뒤 공개 트래픽을 새 리비전에 100% 전환했다. 두 주소에서 Supabase 준비 상태, 서울 상권 1,596곳, 후보 4곳 비교와 최근 추세, 광화문역 점포 수 예측 막대 2개, 임대 카드 4개, 상권 경계와 바깥 음영, 매물 기준 300m 카페 조회를 확인했다. Chrome의 해설 API 요청은 0건이었다. 직전 공개 리비전은 `data-tada-cafe-1203`이다.
 
 같은 날 `jsw`의 `bb55790`을 Cloud Build `443c59aa-4054-4d93-9151-92c291ebf597`로 빌드했다. `data-tada-cafe-1204-bb55790`으로 공개 트래픽 100%를 전환했다. 검증 주소와 공개 주소에서 Supabase 준비 상태, 광화문역 2026년 2분기 실제 점포 수와 3분기 예측 점포 수의 진한 회색 툴팁, 파란 매출 글자와 두 분기 예측 막대 스타일을 Chrome으로 확인했다. 직전 리비전은 `data-tada-cafe-1204-251f95d`이다.
+
+2026-12-06에는 답사 기능의 서비스 소스 `0291ca2`를 Cloud Build `e593d6ea-df06-4f6a-b935-54ddd6213714`로 빌드했다. `data-tada-visit-1206-0291ca2`의 검증 주소에서 확인한 뒤 공개 트래픽을 100% 전환했다. 두 주소 모두 Supabase 준비 상태와 LLM 비활성, 성수역과 망원 후보의 실매물 2건 담기, 세 가지 고민의 선택 순서와 카드 표시, 성수역 출구의 실제 도보 경로 44.9m, 매물 반경 100m 내 카페 7곳과 카카오맵 도보 링크를 확인했다. 직전 공개 리비전은 `data-tada-cafe-1204-bb55790`이다.
+
+같은 날 `jsw`의 `2eba08c`를 Cloud Build `54fc5ef7-966a-48fb-8d2d-98a27dc500b5`로 빌드해 `data-tada-ai-overview-1206-2eba08c`의 공개 트래픽을 100%로 전환했다. 검증 주소에서 성수역과 연남동(홍대)의 후보 비교 해설은 약 17초, 성수역 상세 해설은 약 9초에 실제 생성됐다. 공개 주소에서는 두 저장본 반환, Supabase 준비 상태, 성수역 예측과 임대 매물 조회, 인증 없는 `/metrics`의 HTTP 401을 확인했다. 검증 주소의 데스크톱과 공개 주소의 모바일 너비에서 실제 해설의 매출 바로가기를 눌러 비교표와 상세 매출 차트에 도달했다. 직전 공개 리비전은 `data-tada-visit-1206-0291ca2`다.
+
+후속 수정 `d18f8fa`를 Cloud Build `55627ccb-6e00-47dd-8ae4-95d939e2d914`로 빌드했다. 검증 주소에서 같은 두 후보의 1순위를 매출로 두고 2순위와 3순위를 교환해 실제 답변 순서와 서로 다른 저장본을 확인했다. 성수역 상세의 카페 수와 손님 답변 순서 및 두 화면에서 생성 중 `2초 경과` 표시를 확인했다. `data-tada-ai-priority-1206-d18f8fa`로 공개 트래픽 100%를 전환했고 공개 주소 모바일 너비에서 비교와 상세의 고민별 해설 및 저장본 재사용을 확인했다. 직전 공개 리비전은 `data-tada-ai-overview-1206-2eba08c`다.
+
+후속 수정 `0790f68`은 Cloud Build `86f45405-6dd1-4890-98c3-97ba094486be`로 빌드해 `data-tada-ai-table-1206-0790f68`에 공개 트래픽 100%를 전환했다. 검증 주소의 데스크톱과 공개 주소의 모바일 너비에서 세 고민의 표 행 구분, 종합 판단, 별도 링크 제거를 확인했다. 세 고민 제목을 각각 눌러 비교 지표 전환과 상세 차트 이동을 확인했다. 직전 공개 리비전은 `data-tada-ai-priority-1206-d18f8fa`다.
+
+2026-12-07에는 보강본 `becf45b`(`data-tada-rich-1207-ad1f94`)의 해설이 과도하게 길고 세부 수치 나열로 흐른다는 사용자 지적에 따라 공개 트래픽 100%를 `data-tada-ai-table-1206-0790f68`로 즉시 롤백했다. 롤백 직후 `/health/ready` HTTP 200과 기존 표 기반 해설(`prompt_version: cafe-overview-ac3e8f42c2920e52`) 반환을 확인했다.

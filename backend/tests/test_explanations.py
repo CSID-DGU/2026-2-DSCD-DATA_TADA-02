@@ -8,7 +8,7 @@ from backend.app.config import Settings
 from backend.app.db import PERMANENT_EXPIRY, ExplanationRow
 from backend.app.explanations import ExplanationService
 from backend.app.main import create_app
-from backend.app.schemas import ExplanationBlock, ExplanationContent, ExplanationRequest
+from backend.app.schemas import CafeOverviewContent, ExplanationBlock, ExplanationContent, ExplanationRequest
 
 
 def content(evidence):
@@ -220,3 +220,134 @@ def test_detail_connection_keeps_comparison_cache_separate(tmp_path):
                 assert session.scalars(select(ExplanationRow.key)).all() == [detail["cache_key"]]
         finally:
             detail_store.dispose()
+
+
+def test_cafe_overview_uses_screen_evidence_and_caches_prioritized_links(tmp_path):
+    calls = []
+
+    async def provider(evidence):
+        calls.append(evidence)
+        return CafeOverviewContent(
+            concern_answers=[{"concern": key, "text": "선택한 기준에서 후보의 차이를 설명합니다."}
+                             for key in evidence["concerns"]],
+            paragraphs=["개발용 가상 자료에서는 매출이 높은 곳에 카페도 많습니다."],
+            links=[{"target": "sales", "label": "실제 매출 보기"}],
+        ), {}
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'cafe.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    comparison = {"section": "cafe_overview", "scope": "comparison", "area_codes": ["3120052", "3120104"],
+                  "concerns": ["demand", "sales"]}
+    with TestClient(create_app(settings, provider)) as client:
+        first = client.post("/api/v1/explanations", json=comparison).json()
+        assert first["status"] == "completed"
+        cached = client.post("/api/v1/explanations", json={**comparison, "area_codes": comparison["area_codes"][::-1]}).json()
+        assert cached["cache_hit"] and cached["content"] == first["content"]
+        assert first["content"]["links"] == [{"target": "sales", "label": "실제 매출 보기"}]
+        assert [answer["concern"] for answer in first["content"]["concern_answers"]] == ["demand", "sales"]
+        assert calls[0]["concerns"] == ["demand", "sales"]
+        assert calls[0]["areas"][0]["city_top_percent"]["sales"] is not None
+        assert len(calls[0]["areas"][0]["recent_four_quarters"]) == 4
+        assert "average_10_pyeong_monthly_rent_krw" in calls[0]["areas"][0]["rent"]
+        assert "forecast_yoy_pct" in calls[0]["areas"][0]
+        assert "store_structure" in calls[0]["areas"][0]
+
+        changed = client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "demand"]}).json()
+        assert changed["cache_key"] != first["cache_key"]
+        detail = {**comparison, "scope": "detail", "area_codes": ["3120052"], "concerns": []}
+        detail_result = client.post("/api/v1/explanations", json=detail).json()
+        assert detail_result["status"] == "completed" and detail_result["content"]["concern_answers"] == []
+        facts = calls[2]["areas"][0]
+        assert facts["observed_sales"] and facts["forecast_sales"] and facts["customer_distributions"]
+        assert "customer_peaks" in facts and "forecast_yoy_by_quarter" in facts
+        assert "median_10_pyeong_monthly_rent_krw" in facts["rent"]
+        assert "first_floor" in facts["rent"]
+        assert client.post("/api/v1/explanations", json={**detail, "area_codes": ["3130310"]}).json()["status"] == "unavailable"
+        assert client.post("/api/v1/explanations", json={**comparison, "concerns": ["sales", "sales"]}).status_code == 422
+        assert len(calls) == 3
+
+
+def test_cafe_overview_rejects_repeated_links_and_recovers_on_retry(tmp_path):
+    async def provider(_):
+        return CafeOverviewContent(
+            concern_answers=[
+                {"concern": "sales", "text": "매출 흐름을 설명합니다."},
+                {"concern": "demand", "text": "손님 분포를 설명합니다."},
+            ],
+            paragraphs=["개발용 가상 자료 해설입니다."],
+            links=[{"target": "sales", "label": "매출 보기"}] * 2,
+        ), {}
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'invalid-links.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"], "concerns": ["sales", "demand"]}
+    with TestClient(create_app(settings, provider)) as client:
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 502 and response.json()["status"] == "failed"
+        assert client.get("/api/v1/areas/3120052/analysis").status_code == 200
+
+        async def incomplete_provider(evidence):
+            result, _ = await provider(evidence)
+            result.links.pop()
+            result.concern_answers.pop()
+            return result, {}
+
+        client.app.state.explanations.provider = incomplete_provider
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 502
+
+        async def valid_provider(evidence):
+            result, _ = await provider(evidence)
+            result.links.pop()
+            return result, {}
+
+        client.app.state.explanations.provider = valid_provider
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 200 and response.json()["status"] == "completed"
+
+
+def test_cafe_overview_returns_long_commentary_with_metrics_for_five_candidates(tmp_path):
+    long_answer = "기존 카페 월평균 매출은 약 2,320만 원으로 서울 상위 7%입니다. " + "전망과 임대 부담을 함께 살펴볼 만합니다. " * 12
+    long_summary = "같은 후보라도 우선 고민에 따라 먼저 볼 곳과 차선이 달라집니다. " * 16
+
+    async def provider(evidence):
+        assert len(evidence["areas"]) == 5
+        assert any(area["current"]["sales"] is None for area in evidence["areas"])
+        return CafeOverviewContent(
+            concern_answers=[{"concern": "sales", "text": long_answer}],
+            paragraphs=[long_summary],
+            links=[{"target": "sales", "label": "매출 보기"}],
+        ), {}
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'long.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    query = {"section": "cafe_overview", "scope": "comparison",
+             "area_codes": ["3120052", "3120104", "3120100", "3120050", "3130310"], "concerns": ["sales"]}
+    with TestClient(create_app(settings, provider)) as client:
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 200
+        assert response.json()["content"]["concern_answers"][0]["text"] == long_answer
+        assert response.json()["content"]["paragraphs"] == [long_summary]
+        assert client.post("/api/v1/explanations", json=query).json()["cache_hit"]
+
+
+def test_cafe_overview_retries_validation_once_and_caches_the_corrected_result(tmp_path):
+    calls = []
+
+    async def provider(evidence):
+        calls.append(evidence)
+        return CafeOverviewContent(
+            concern_answers=[] if len(calls) == 1 else [{"concern": "sales", "text": "서울 상위권 매출입니다."}],
+            paragraphs=["개발용 가상 자료 해설입니다."],
+            links=[{"target": "sales", "label": "매출 보기"}],
+        ), {}
+
+    settings = Settings(database_url=f"sqlite:///{tmp_path / 'corrected.db'}", llm_enabled=True,
+                        openai_api_key="test", openai_model="test", _env_file=None)
+    query = {"section": "cafe_overview", "scope": "detail", "area_codes": ["3120052"], "concerns": ["sales"]}
+    with TestClient(create_app(settings, provider)) as client:
+        response = client.post("/api/v1/explanations", json=query)
+        assert response.status_code == 200 and response.json()["status"] == "completed"
+        assert len(calls) == 2
+        assert client.post("/api/v1/explanations", json=query).json()["cache_hit"]
+        assert len(calls) == 2

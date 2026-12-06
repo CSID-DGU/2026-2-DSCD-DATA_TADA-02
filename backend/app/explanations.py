@@ -10,6 +10,7 @@ from sqlalchemy import and_, or_, update
 from sqlalchemy.exc import IntegrityError
 
 from .analysis import AnalysisService
+from .cafe_overview import build_cafe_overview_evidence, load_cafe_overview_prompt, validate_cafe_overview
 from .comparison_explanations import COMPARISON_VERSION, build_comparison_evidence, load_comparison_prompt
 from .config import Settings
 from .db import PERMANENT_EXPIRY, Database, ExplanationRow
@@ -17,7 +18,7 @@ from .detail_explanations import (
     build_detail_evidence, detail_key, detail_tab, has_detail_data,
     load_detail_prompt, prompt_version as detail_prompt_version,
 )
-from .schemas import ExplanationContent, ExplanationRequest, ExplanationResponse
+from .schemas import CafeOverviewContent, CafeOverviewRequest, ExplanationContent, ExplanationRequest, ExplanationResponse
 from .telemetry import event, span
 
 DETAIL_PROMPT_VERSION = "detail-pending"
@@ -108,7 +109,7 @@ class ExplanationService:
         if self.client:
             await self.client.close()
 
-    async def generate(self, evidence: dict, prompt: str) -> tuple[ExplanationContent, dict]:
+    async def generate(self, evidence: dict, prompt: str, content_type=ExplanationContent):
         if self.provider:
             return await self.provider(evidence)
         inputs = ({key: value for key, value in evidence.items() if key != "facts"}
@@ -117,7 +118,7 @@ class ExplanationService:
             model=self.settings.openai_model,
             input=[{"role": "system", "content": prompt},
                    {"role": "user", "content": json.dumps(inputs, ensure_ascii=False)}],
-            text_format=ExplanationContent, max_output_tokens=3000, store=False,
+            text_format=content_type, max_output_tokens=3000, store=False,
         )
         if response.status != "completed" or response.output_parsed is None:
             raise ValueError("Refused or incomplete provider response")
@@ -128,8 +129,9 @@ class ExplanationService:
             "provider_request_id": response._request_id,
         }
 
-    def claim(self, key: str, owner: str, *, detail: bool = False) -> tuple[str, dict]:
+    def claim(self, key: str, owner: str, *, detail: bool = False, attempts: int = 1) -> tuple[str, dict]:
         now = time.time()
+        lease_until = now + self.settings.llm_timeout_seconds * attempts + 20
         sessions = self.db.detail_session if detail else self.db.comparison_session
         with sessions.begin() as session:
             row = session.get(ExplanationRow, key)
@@ -145,15 +147,15 @@ class ExplanationService:
                         ExplanationRow.status == "failed",
                     ),
                 ).values(status="running", owner=owner,
-                         lease_until=now + self.settings.llm_timeout_seconds + 20,
+                         lease_until=lease_until,
                          expires_at=0, payload={}))
                 return ("claimed" if updated.rowcount == 1 else "running"), {}
             session.add(ExplanationRow(key=key, owner=owner, status="running",
-                                      lease_until=now + self.settings.llm_timeout_seconds + 20,
+                                      lease_until=lease_until,
                                       expires_at=0, payload={}))
         return "claimed", {}
 
-    def finish(self, key: str, owner: str, content: ExplanationContent | None, *, detail: bool = False):
+    def finish(self, key: str, owner: str, content: ExplanationContent | CafeOverviewContent | None, *, detail: bool = False):
         sessions = self.db.detail_session if detail else self.db.comparison_session
         with sessions.begin() as session:
             changed = session.execute(update(ExplanationRow).where(
@@ -163,7 +165,25 @@ class ExplanationService:
             if content and changed.rowcount != 1:
                 raise RuntimeError("Lease ownership lost")
 
-    async def explain(self, req: ExplanationRequest) -> ExplanationResponse:
+    async def explain(self, req: ExplanationRequest | CafeOverviewRequest) -> ExplanationResponse:
+        if isinstance(req, CafeOverviewRequest):
+            if not self.settings.llm_enabled:
+                return ExplanationResponse(status="disabled", message="AI 해설을 준비 중입니다.",
+                                           cache_key="", prompt_version="")
+            with span("evidence.build", section=req.section, scope=req.scope):
+                evidence = await asyncio.to_thread(build_cafe_overview_evidence, self.analysis, req)
+            prompt = load_cafe_overview_prompt(req.scope)
+            prompt_version = "cafe-overview-" + hashlib.sha256(prompt.encode()).hexdigest()[:16]
+            key = hashlib.sha256(json.dumps({
+                "evidence": evidence, "prompt_version": prompt_version, "model": self.settings.openai_model,
+            }, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            common = dict(cache_key=key, prompt_version=prompt_version, model=self.settings.openai_model)
+            if not evidence["link_targets"]:
+                return ExplanationResponse(status="unavailable", message="해설에 사용할 자료가 없습니다.", **common)
+            return await self.generate_with_cache(
+                evidence, prompt, common, detail=req.scope == "detail", content_type=CafeOverviewContent,
+            )
+
         comparison = req.scope == "comparison"
         tab = detail_tab(req) if not comparison else None
         detail_enabled = bool(tab and self.settings.llm_enabled)
@@ -197,29 +217,47 @@ class ExplanationService:
             return ExplanationResponse(status="disabled", message=message, **common)
         if tab and not has_detail_data(tab, evidence["facts"]):
             return ExplanationResponse(status="unavailable", message="이 화면의 해설에 사용할 자료가 없습니다.", **common)
+        return await self.generate_with_cache(evidence, prompt, common, detail=detail_enabled)
+
+    async def generate_with_cache(self, evidence: dict, prompt: str, common: dict, *,
+                                  detail: bool, content_type=ExplanationContent) -> ExplanationResponse:
+        key = common["cache_key"]
         owner = str(uuid.uuid4())
+        attempts = 2 if content_type is CafeOverviewContent else 1
         try:
-            claimed, payload = await asyncio.to_thread(self.claim, key, owner, detail=detail_enabled)
+            claimed, payload = await asyncio.to_thread(self.claim, key, owner, detail=detail, attempts=attempts)
         except IntegrityError:
             claimed, payload = "running", {}
         if claimed == "cached":
             event("llm.cache", hit=True, model=self.settings.openai_model)
-            return ExplanationResponse(status="completed", content=ExplanationContent.model_validate(payload), cache_hit=True, **common)
+            return ExplanationResponse(status="completed", content=content_type.model_validate(payload), cache_hit=True, **common)
         if claimed == "running":
             return ExplanationResponse(status="running", retry_after_seconds=2, message="같은 근거의 해설을 생성하고 있습니다.", **common)
         try:
             # Request remains alive through completion: no detached BackgroundTasks on Cloud Run.
-            async with asyncio.timeout(self.settings.llm_timeout_seconds):
+            async with asyncio.timeout(self.settings.llm_timeout_seconds * attempts):
                 async with self.capacity:
-                    with span("llm.generate", model=self.settings.openai_model, prompt_version=prompt_version):
-                        content, usage = await self.generate(evidence, prompt)
-                    with span("llm.validate"):
-                        validate_content(content, evidence)
-            await asyncio.to_thread(self.finish, key, owner, content, detail=detail_enabled)
+                    for attempt in range(attempts):
+                        with span("llm.generate", model=self.settings.openai_model, prompt_version=common["prompt_version"]):
+                            content, usage = await self.generate(evidence, prompt, content_type)
+                        with span("llm.validate"):
+                            if content_type is not CafeOverviewContent:
+                                validate_content(content, evidence)
+                                break
+                            try:
+                                validate_cafe_overview(content, evidence)
+                            except ValueError as error:
+                                if attempt:
+                                    raise
+                                event("llm.retry", reason=str(error), model=self.settings.openai_model, **usage)
+                                prompt += f"\n\n직전 응답의 검증 결과: {error}. 해당 항목을 고쳐 전체 응답을 다시 생성합니다."
+                            else:
+                                break
+            await asyncio.to_thread(self.finish, key, owner, content, detail=detail)
             event("llm.usage", model=self.settings.openai_model, cache_hit=False, **usage)
             return ExplanationResponse(status="completed", content=content, **common)
         except BaseException as exc:
-            await asyncio.to_thread(self.finish, key, owner, None, detail=detail_enabled)
+            await asyncio.to_thread(self.finish, key, owner, None, detail=detail)
             if isinstance(exc, (asyncio.CancelledError, KeyboardInterrupt, SystemExit)):
                 raise
             event("llm.failed", error_type=type(exc).__name__, model=self.settings.openai_model)

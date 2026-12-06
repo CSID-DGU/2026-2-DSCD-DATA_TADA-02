@@ -6,6 +6,7 @@ import {
 } from '../cafeMetrics';
 import type { Area, Comparison, MarketArea } from '../types';
 import { Histogram, Timeline } from './CafeCharts';
+import CafeOverview, { ConcernAnswers, focusOverviewTarget } from './CafeOverview';
 
 export type ReportSection = 'overview' | Concern | 'rent';
 
@@ -15,8 +16,9 @@ function MetricButtons({ value, onChange, label }: { value: Concern; onChange: (
       onClick={() => onChange(metric)}>{METRICS[metric].label}</button>)}</div>;
 }
 
-export default function CafeComparison({ areas, market, concerns, quarter, city, onPick, onConcerns, onReport }: {
+export default function CafeComparison({ areas, market, concerns, quarter, city, aiEnabled, onPick, onConcerns, onReport }: {
   areas: Area[]; market: Map<string, MarketArea>; concerns: Concern[]; quarter: string; city: Record<Concern, number[]>;
+  aiEnabled: boolean;
   onPick: () => void; onConcerns: () => void; onReport: (code: string, section: ReportSection) => void;
 }) {
   const [metric, setMetric] = useState(concerns[0]);
@@ -52,11 +54,6 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     return descending ? second - first : first - second;
   });
   const columns = [...concerns, ...CONCERNS.filter(item => !concerns.includes(item))];
-  const primary = concerns[0];
-  const primaryMetric = METRICS[primary];
-  const primaryValues = rows.flatMap(row => row.values[primary] == null ? [] : [row.values[primary]!]);
-  const primaryBest = primaryMetric.lowerIsBetter ? Math.min(...primaryValues) : Math.max(...primaryValues);
-  const top = rows.filter(row => row.values[primary] === primaryBest);
   const quarters = [-3, -2, -1, 0].map(offset => offsetQuarter(quarter, offset));
   const points = quarters.map(q => ({
     quarter: q, ...Object.fromEntries(rows.map(({ area }) => {
@@ -65,6 +62,10 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     })),
   }));
   const chooseMetric = (item: Concern) => { setMetric(item); setDescending(!METRICS[item].lowerIsBetter); };
+  const showEvidence = (concern: Concern) => {
+    chooseMetric(concern);
+    focusOverviewTarget('table-title');
+  };
 
   return <div className="compare">
     <header className="compare-head">
@@ -73,14 +74,26 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     </header>
     <section className="panel cafe-summary" aria-labelledby="answer-title">
       <h2 id="answer-title">그래서 어디가 나아요?</h2>
-      <p className="muted small">1순위 / {METRICS[concerns[0]].basis}</p>
-      {top.length ? <p><strong>{top.map(row => row.area.name).join(', ')}</strong>{primaryMetric.lowerIsBetter
-        ? '의 카페 수가 후보 중 가장 적어요.' : `의 ${primaryMetric.label} 수치가 후보 중 가장 높아요.`}
-        {' '}<strong>{measure(primaryBest, primaryMetric.unit)}</strong></p>
-        : <p>{quarterLabel(quarter)}에 이 지표의 값이 있는 후보가 없어요.</p>}
+      <p className="muted small">고민 순서 / {concerns.map(item => METRICS[item].label).join(' → ')}</p>
+      {aiEnabled && <h3 className="cafe-ai-title">AI 해설</h3>}
+      <CafeOverview enabled={aiEnabled} scope="comparison" codes={codes.split(',')} concerns={concerns}
+        quarter={quarter} onNavigate={showEvidence} fallback={
+          <ConcernAnswers label="고민 순위별 지표 요약" onNavigate={showEvidence} answers={concerns.map(item => {
+            const { basis, lowerIsBetter, unit } = METRICS[item];
+            const values = rows.flatMap(row => row.values[item] == null ? [] : [row.values[item]!]);
+            const best = lowerIsBetter ? Math.min(...values) : Math.max(...values);
+            const leaders = rows.filter(row => row.values[item] === best).map(row => row.area.name);
+            return {
+              concern: item,
+              text: leaders.length > 0
+                ? `${values.length > 1 ? (lowerIsBetter ? '가장 적은 후보' : '가장 높은 후보') : '값이 있는 후보'} / ${leaders.join(', ')} / ${basis} ${measure(best, unit)}`
+                : '이 지표의 값을 확인할 수 있는 후보가 없어요.',
+            };
+          })} />
+        } />
     </section>
     <section className="panel" aria-labelledby="table-title">
-      <div className="section-head"><h2 id="table-title">왜 그런가요? 한눈에 비교</h2>
+      <div className="section-head"><h2 id="table-title" className="cafe-evidence-target" tabIndex={-1}>왜 그런가요? 한눈에 비교</h2>
         <p className="muted small">고민 이름을 누르면 그 기준으로 정렬돼요. 값을 누르면 해당 상세 분석으로 이동해요.</p></div>
       <div className="table-scroll"><table className="overview-table">
         <thead><tr><th scope="col" className="area-col">상권</th>{columns.map(item => <th scope="col" key={item}
@@ -133,7 +146,7 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
       {result?.error && <p className="notice alert" role="alert">{result.error} <button onClick={() => setAttempt(value => value + 1)}>다시 시도</button></p>}
     </section>
     <section className="panel" aria-labelledby="rent-title">
-      <h2 id="rent-title">임대 비교</h2><p className="muted small">수집한 1층 광고 매물 기준이에요.</p>
+      <h2 id="rent-title" className="cafe-evidence-target" tabIndex={-1}>임대 비교</h2><p className="muted small">수집한 1층 광고 매물 기준이에요.</p>
       <div className="table-scroll"><table className="rent-table">
         <thead><tr><th scope="col">상권</th><th scope="col">10평당 평균 월세</th><th scope="col">평균 보증금</th><th scope="col">매물 수</th></tr></thead>
         <tbody>{sorted.map(({ area }) => {

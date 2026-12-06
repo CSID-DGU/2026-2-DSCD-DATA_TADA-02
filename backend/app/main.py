@@ -18,7 +18,7 @@ from .config import ROOT, Settings
 from .db import Database
 from .explanations import ExplanationService
 from .schemas import (
-    MAX_CANDIDATES, BrandMenuItem, CatalogResponse, ComparisonResponse, ConfigResponse,
+    MAX_CANDIDATES, BrandMenuItem, CafeOverviewRequest, CatalogResponse, ComparisonResponse, ConfigResponse,
     DetailResponse, ErrorResponse, HealthResponse, MarketOverviewResponse, ReadyResponse,
     ExplanationRequest, ExplanationResponse, QueryContext, Store, VisitStore, VisitStoresRequest,
 )
@@ -173,7 +173,7 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
     @app.post("/api/v1/explanations", response_model=ExplanationResponse,
               responses={202: {"model": ExplanationResponse}, 502: {"model": ExplanationResponse}, 401: {"model": ErrorResponse}},
               dependencies=[Depends(authorize_explanations)], tags=["explanations"])
-    async def explanations(query: ExplanationRequest, request: Request):
+    async def explanations(query: ExplanationRequest | CafeOverviewRequest, request: Request):
         result = await request.app.state.explanations.explain(query)
         status = 202 if result.status == "running" else 502 if result.status == "failed" else 200
         return JSONResponse(result.model_dump(mode="json"), status_code=status,
