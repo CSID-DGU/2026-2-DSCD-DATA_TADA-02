@@ -2063,31 +2063,55 @@ th.active-col .sort-btn b {
 }
 
 .cafe-concern-answers {
-  display: grid;
-  gap: 10px;
-  margin: 8px 0 12px;
-  padding: 0;
-  list-style: none;
+  width: 100%;
+  margin: 10px 0 14px;
+  border: 1px solid var(--grey-200);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
 }
 
-.cafe-concern-answers li > p {
-  margin: 2px 0 0;
+.cafe-concern-answers th,
+.cafe-concern-answers td {
+  padding: 12px clamp(10px, 2vw, 16px);
+  border-bottom: 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cafe-concern-answers th {
+  width: 6em;
+  border-right: 1px solid var(--grey-200);
+  background: #f5f9ff;
+  white-space: nowrap;
+}
+
+.cafe-concern-answers tr + tr > * {
+  border-top: 1px solid var(--grey-200);
+}
+
+.cafe-concern-rank {
+  display: block;
+  color: var(--grey-700);
+  font-size: 12px;
+}
+
+.cafe-concern-answers .cafe-concern-link {
+  min-height: 28px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cafe-ai-copy h4 {
+  margin: 0 0 6px;
+  font-size: 1rem;
 }
 
 .cafe-ai-copy p + p {
   margin-top: 8px;
-}
-
-.cafe-ai-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 10px 0;
-}
-
-.cafe-ai-links .link {
-  min-height: 36px;
-  text-align: left;
 }
 
 .cafe-evidence-target {

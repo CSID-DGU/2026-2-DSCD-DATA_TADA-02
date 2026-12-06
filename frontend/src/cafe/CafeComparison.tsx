@@ -6,7 +6,7 @@ import {
 } from '../cafeMetrics';
 import type { Area, Comparison, MarketArea } from '../types';
 import { Histogram, Timeline } from './CafeCharts';
-import CafeOverview, { focusOverviewTarget, type OverviewTarget } from './CafeOverview';
+import CafeOverview, { ConcernAnswers, focusOverviewTarget } from './CafeOverview';
 
 export type ReportSection = 'overview' | Concern | 'rent';
 
@@ -62,9 +62,9 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
     })),
   }));
   const chooseMetric = (item: Concern) => { setMetric(item); setDescending(!METRICS[item].lowerIsBetter); };
-  const showEvidence = (target: OverviewTarget) => {
-    if (target !== 'rent') chooseMetric(target);
-    focusOverviewTarget(target === 'rent' ? 'rent-title' : 'table-title');
+  const showEvidence = (concern: Concern) => {
+    chooseMetric(concern);
+    focusOverviewTarget('table-title');
   };
 
   return <div className="compare">
@@ -78,18 +78,18 @@ export default function CafeComparison({ areas, market, concerns, quarter, city,
       {aiEnabled && <h3 className="cafe-ai-title">AI 해설</h3>}
       <CafeOverview enabled={aiEnabled} scope="comparison" codes={codes.split(',')} concerns={concerns}
         quarter={quarter} onNavigate={showEvidence} fallback={
-          <ol className="cafe-concern-answers" aria-label="고민 순위별 지표 요약">{concerns.map((item, index) => {
-            const { basis, label, lowerIsBetter, unit } = METRICS[item];
+          <ConcernAnswers label="고민 순위별 지표 요약" onNavigate={showEvidence} answers={concerns.map(item => {
+            const { basis, lowerIsBetter, unit } = METRICS[item];
             const values = rows.flatMap(row => row.values[item] == null ? [] : [row.values[item]!]);
             const best = lowerIsBetter ? Math.min(...values) : Math.max(...values);
             const leaders = rows.filter(row => row.values[item] === best).map(row => row.area.name);
-            return <li key={item}>
-              <strong>{index + 1}순위 {label}</strong>
-              <p>{leaders.length > 0
+            return {
+              concern: item,
+              text: leaders.length > 0
                 ? `${values.length > 1 ? (lowerIsBetter ? '가장 적은 후보' : '가장 높은 후보') : '값이 있는 후보'} / ${leaders.join(', ')} / ${basis} ${measure(best, unit)}`
-                : '이 지표의 값을 확인할 수 있는 후보가 없어요.'}</p>
-            </li>;
-          })}</ol>
+                : '이 지표의 값을 확인할 수 있는 후보가 없어요.',
+            };
+          })} />
         } />
     </section>
     <section className="panel" aria-labelledby="table-title">

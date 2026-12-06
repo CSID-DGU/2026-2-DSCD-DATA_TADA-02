@@ -9,7 +9,7 @@ import type { Area, Bin, Detail, MarketArea, Rental } from '../types';
 import { CafeDemandCharts, CafeSalesChart } from './CafeDetailCharts';
 import type { ReportSection } from './CafeComparison';
 import CafeLocations from './CafeLocations';
-import CafeOverview, { focusOverviewTarget, type OverviewTarget } from './CafeOverview';
+import CafeOverview, { focusOverviewTarget } from './CafeOverview';
 
 const SECTION_NAMES: Record<ReportSection, string> = {
   overview: '종합해설', sales: '매출과 전망', demand: '손님', competition: '점포 수', rent: '임대료와 주변',
@@ -114,7 +114,7 @@ function Competition({ detail, market, city }: { detail: Detail; market: MarketA
   </>;
 }
 
-function showChart(target: OverviewTarget) {
+function showChart(target: Concern) {
   const id = document.getElementById(`chart-${target}`) ? `chart-${target}` : `sec-${target}`;
   focusOverviewTarget(id);
 }
@@ -128,7 +128,7 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
 }) {
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<{ detail?: Detail; error?: string }>();
-  const chartJump = useRef<OverviewTarget | null>(null);
+  const chartJump = useRef<Concern | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -152,7 +152,7 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
     return () => cancelAnimationFrame(frame);
   }, [openSection, detail]);
 
-  const showEvidence = (target: OverviewTarget) => {
+  const showEvidence = (target: Concern) => {
     if (target === openSection) {
       showChart(target);
       return;
