@@ -28,13 +28,16 @@ export type Meta = { data_mode: string; data_version: string; quarter: string; w
 export type Comparison = { meta: Meta; items: ComparisonItem[] };
 export type Bin = { label: string; value: number | null; share_pct: number | null };
 export type Distribution = { unit: string; total?: number | null; age_basis: string; weekday_basis: string; time_basis: string; age: Bin[]; weekday: Bin[]; time: Bin[] };
+export type SalesDayType = { days: number; sales_share_pct: number | null; average_payment_krw: number | null };
+export type SalesByDayType = { weekday: SalesDayType; weekend: SalesDayType };
 export type Detail = {
   meta: Meta; area: Area; current: Metrics | null; observations: Observation[];
   forecast: { model_version: string; interval_method: string; coverage_validated: boolean; points: {
     quarter: string; total_sales_krw: number | null; average_sales_krw: number | null; sales_yoy_pct: number | null; stores_yoy_pct: number | null;
     lower80_krw: number | null; upper80_krw: number | null; lower90_krw: number | null; upper90_krw: number | null;
   }[] } | null;
-  demand: Record<string, Distribution>; rentals: Rental[]; stores: Store[]; missing_reason: string | null;
+  demand: Record<string, Distribution>; sales_by_day_type?: SalesByDayType | null;
+  rentals: Rental[]; stores: Store[]; missing_reason: string | null;
 };
 export type MarketArea = Metrics & {
   area_code: string; opened_store_count: number | null; closed_store_count: number | null; franchise_store_count: number | null;

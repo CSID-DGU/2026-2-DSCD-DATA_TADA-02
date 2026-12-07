@@ -107,7 +107,7 @@ class AnalysisService:
             forecast = {**forecast, "points": points}
         return DetailResponse(
             meta=meta, area=area, current=current, observations=observations,
-            forecast=forecast, demand=snapshot["demand"],
+            forecast=forecast, demand=snapshot["demand"], sales_by_day_type=snapshot.get("sales_by_day_type"),
             rentals=snapshot["rentals"], stores=snapshot["stores"], boundary=None,
             missing_reason=None if current is not None else "선택한 분기의 카페 통계가 없습니다.",
         )

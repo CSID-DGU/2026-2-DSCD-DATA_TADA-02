@@ -148,6 +148,7 @@
 | forecast | `model_version`, `interval_method`, `coverage_validated`, `points[]` |
 | forecast.points[] | 미래 분기, `total_sales_krw` 총매출, 평균 매출, 두 원지표 YoY, 평균 매출 80/90% 하한/상한 |
 | demand | `transactions`, `floating_population`별 분포 |
+| sales_by_day_type | 주중(`weekday`)과 주말(`weekend`)의 일수, 분기 매출 비중과 객단가. 자료가 없으면 null |
 | rentals[] | 광고 원조건 |
 | stores[] | 상권 안에 있는 카페, 확보한 매장별 메뉴와 가격 |
 | boundary | 실제 경계 미연결로 null |
@@ -158,6 +159,7 @@
 - `supabase`는 총매출 예측을 점포 수 예측으로 나눠 점포당 예측을 계산한다. 점포당 평균 매출의 예측 구간은 제공하지 않으므로 `lower80_krw` 등 구간 필드는 null이다.
 - 수요 분포: `unit`, 분기 전체 건수 또는 인원 추정치인 `total`, `age_basis`, `weekday_basis`, `time_basis`와 `age[]`, `weekday[]`, `time[]`. 원본 합계가 없는 기존 가상 자료의 `total`은 null이다.
 - 분포 한 구분: `label`, `value`, `share_pct`. 연령/시간은 분기 합계, 요일은 해당 요일 일수로 나눈 일평균이다. 구성비의 분모는 각 구분의 분기 전체 합계다.
+- `sales_by_day_type`의 `days`는 해당 분기의 주중 또는 주말 일수이며 공휴일은 달력 요일대로 계산한다. `sales_share_pct`는 해당 기간 매출 금액을 상권 카페 분기 총매출로 나눈 백분율이다. `average_payment_krw`는 해당 기간 매출 금액을 같은 기간 결제 건수로 나눈 값이다. 원본 비중과 분기 합계를 곱해 각 금액과 건수를 구한다. 항목별 비중 누락 또는 결제 건수 0으로 계산할 수 없는 값은 null이다.
 
 ### 임대광고 계약
 

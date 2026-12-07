@@ -4,8 +4,24 @@ from statistics import median
 import pytest
 
 from backend.app.analysis import competition_type, divide, yoy
+from backend.app.supabase_data import quarter_start, quarter_weekday_counts, sales_by_day_type
 
 CODES = ["3120052", "3120104", "3120100", "3120050", "3120053"]
+
+
+def test_visit_sales_separates_amount_and_payment_shares():
+    counts = quarter_weekday_counts(quarter_start("2026Q2"))
+    shares = {"sale_share_00": 0.66, "sale_share_01": 0.34, "sale_share_23": 0.8, "sale_share_24": 0.2}
+    result = sales_by_day_type(1_000_000, 100, shares, counts)
+    assert result == {
+        "weekday": {"days": 65, "sales_share_pct": 66, "average_payment_krw": 8_250},
+        "weekend": {"days": 26, "sales_share_pct": 34, "average_payment_krw": 17_000},
+    }
+    incomplete = sales_by_day_type(1_000_000, 100, {**shares, "sale_share_01": None, "sale_share_23": 0}, counts)
+    assert incomplete["weekday"]["sales_share_pct"] == 66
+    assert incomplete["weekday"]["average_payment_krw"] is None
+    assert incomplete["weekend"]["sales_share_pct"] is None
+    assert sales_by_day_type(None, 100, shares, counts) is None
 
 
 def test_health_catalog_and_timing(client):

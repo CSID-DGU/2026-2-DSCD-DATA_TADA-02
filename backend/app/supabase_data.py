@@ -18,7 +18,7 @@ CATALOG = text("""
 """)
 
 SNAPSHOTS = text("""
-    select a.code, history.observations, m.sales_shares, m.transaction_count,
+    select a.code, history.observations, m.sales_shares, m.total_sales_krw, m.transaction_count,
            m.opened_store_count, m.closed_store_count, m.franchise_store_count,
            p.floating_population_count, p.floating_population_shares, p.worker_count, p.resident_count,
            run.model_version, forecasts.points
@@ -64,13 +64,38 @@ def percent_change(value, prior):
     return (value / prior - 1) * 100 if value is not None and prior is not None and prior > 0 else None
 
 
-def distribution(total, shares, start: date, *, population: bool):
-    if total is None or not shares:
-        return None
+def quarter_weekday_counts(start: date) -> list[int]:
     weekday_counts = [0] * 7
     for month in range(start.month, start.month + 3):
         for day in range(1, monthrange(start.year, month)[1] + 1):
             weekday_counts[date(start.year, month, day).weekday()] += 1
+    return weekday_counts
+
+
+def sales_by_day_type(total_sales, transactions, shares, weekday_counts):
+    if total_sales is None or total_sales <= 0 or not shares:
+        return None
+    result = {}
+    for label, days, amount_key, payment_key in (
+        ("weekday", sum(weekday_counts[:5]), "sale_share_00", "sale_share_23"),
+        ("weekend", sum(weekday_counts[5:]), "sale_share_01", "sale_share_24"),
+    ):
+        amount_share = shares.get(amount_key)
+        payment_share = shares.get(payment_key)
+        has_amount = amount_share is not None and 0 <= amount_share <= 1
+        has_payments = transactions is not None and transactions > 0 and payment_share is not None and 0 < payment_share <= 1
+        result[label] = {
+            "days": days,
+            "sales_share_pct": amount_share * 100 if has_amount else None,
+            "average_payment_krw": total_sales * amount_share / (transactions * payment_share)
+            if has_amount and amount_share > 0 and has_payments else None,
+        }
+    return result
+
+
+def distribution(total, shares, weekday_counts: list[int], *, population: bool):
+    if total is None or not shares:
+        return None
     prefix = "pop_share_" if population else "sale_share_"
 
     def bins(labels, first, denominators=None):
@@ -126,6 +151,7 @@ class SupabaseData:
 
     def snapshots(self, codes: list[str], quarter: str, *, include_stores: bool = False) -> dict:
         start = quarter_start(quarter)
+        weekday_counts = quarter_weekday_counts(start)
         with self.engine.connect() as conn:
             rows = conn.execute(SNAPSHOTS, {"codes": codes, "quarter": start}).mappings().all()
             rentals = rentals_by_area(conn, codes)
@@ -145,9 +171,9 @@ class SupabaseData:
                     "stores_yoy_pct": percent_change(stores, prior.get("store_count")),
                 })
             demand = {
-                "transactions": distribution(row["transaction_count"], row["sales_shares"], start, population=False),
+                "transactions": distribution(row["transaction_count"], row["sales_shares"], weekday_counts, population=False),
                 "floating_population": distribution(row["floating_population_count"], row["floating_population_shares"],
-                                                    start, population=True),
+                                                    weekday_counts, population=True),
             }
             result[row["code"]] = {
                 "data_version": DATA_VERSION,
@@ -158,6 +184,8 @@ class SupabaseData:
                     "points": points,
                 } if points else None,
                 "demand": {key: value for key, value in demand.items() if value is not None},
+                "sales_by_day_type": sales_by_day_type(row["total_sales_krw"], row["transaction_count"],
+                                                       row["sales_shares"], weekday_counts),
                 "rentals": rentals.get(row["code"], []),
                 "stores": cafes.get(row["code"], []),
                 "extras": {key: row[key] for key in EXTRA_FIELDS},

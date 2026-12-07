@@ -78,8 +78,8 @@ async function fetchWalk(start: WalkOrigin, end: Position, signal: AbortSignal):
 
 const mapPlace = (name: string, point: Position) => `${encodeURIComponent(name)},${point.latitude},${point.longitude}`;
 
-export function VisitWalk({ rental, onRoute }: {
-  rental: Rental; onRoute: (route: ObservationRoute | undefined) => void;
+export function VisitWalk({ rental, onRoute, competition = false }: {
+  rental: Rental; onRoute: (route: ObservationRoute | undefined) => void; competition?: boolean;
 }) {
   const [choices, setChoices] = useState<{ stations: ObservationPoint[]; facilities: ObservationPoint[]; failed: boolean }>();
   const [selected, setSelected] = useState('');
@@ -124,7 +124,7 @@ export function VisitWalk({ rental, onRoute }: {
 
   if (rental.is_demo) return null;
   return <section className="visit-walk" aria-labelledby="visit-walk-title">
-    <h4 id="visit-walk-title">역이나 시설에서 나온 사람이 매물 앞을 지나는지 확인해요</h4>
+    <h4 id="visit-walk-title">{competition ? '역이나 시설에서 매물로 걸어갈 길을 골라요' : '역이나 시설에서 나온 사람이 매물 앞을 지나는지 확인해요'}</h4>
     {!choices ? <p role="status">주변 역과 시설을 불러오고 있어요.</p>
       : !origin ? !choices.failed && <p className="muted">주변에 표시할 역이나 시설이 없어요. 매물 앞에서 사람들이 어느 길로 오는지 살펴보세요.</p>
       : <>
@@ -134,7 +134,8 @@ export function VisitWalk({ rental, onRoute }: {
         }}>{points.map(point => <option key={point.id} value={point.id}>
           {point.name}{point.type === 'station' ? ' (역 중심)' : point.type === 'facility' ? ' (시설 위치)' : ''} / 직선 {Math.round(point.distance)}m
         </option>)}</select></label>
-        <p>{origin.name} 쪽에서 나온 사람이 매물 앞을 지나는지, 다른 길로 빠지는지 살펴보세요.</p>
+        <p>{origin.name}에서 {competition ? '매물까지 걸을 때 먼저 들어갈 만한 카페를 확인해 보세요.'
+          : '나온 사람이 매물 앞을 지나는지, 다른 길로 빠지는지 살펴보세요.'}</p>
         <div className="visit-walk-actions">
           {!route && <button type="button" className="primary" disabled={!!request} onClick={showWalk}>
             {request ? '경로 찾는 중' : '매물까지 도보 경로 표시'}

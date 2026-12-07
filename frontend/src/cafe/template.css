@@ -2579,9 +2579,15 @@ th.active-col .sort-btn b {
 .visit-guide h3 small { padding: 3px 7px; border-radius: 6px; background: var(--blue-50); color: #174480; font-size: 13px; }
 .visit-guide h4 { margin: 0 0 9px; font-size: 16px; }
 .visit-guide p { margin: 8px 0 0; line-height: 1.6; }
-.visit-sales-history { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13px; }
-.visit-sales-history caption { margin-bottom: 6px; text-align: left; font-weight: 700; }
-.visit-sales-history th, .visit-sales-history td { padding: 6px; border-bottom: 1px solid var(--grey-200); text-align: left; }
+.visit-facts small { display: block; margin-top: 4px; color: var(--grey-700); }
+.visit-sales-split { width: 100%; margin: 14px 0; border-collapse: collapse; font-size: 13px; }
+.visit-sales-split caption { margin-bottom: 6px; text-align: left; font-weight: 700; }
+.visit-sales-split th, .visit-sales-split td { padding: 7px; border-bottom: 1px solid var(--grey-200); text-align: left; }
+.visit-sales-split thead th { color: var(--grey-700); }
+.visit-cafe-list { margin: 14px 0; }
+.visit-cafe-list summary { cursor: pointer; color: #174fa8; font-weight: 700; }
+.visit-cafe-checks { display: grid; gap: 8px; margin: 10px 0; padding-left: 24px; }
+.visit-cafe-checks small { display: block; color: var(--grey-700); }
 .visit-walk { border-top: 1px solid var(--grey-200); margin-top: 16px; padding-top: 14px; }
 .visit-origin { display: grid; gap: 6px; font-size: 14px; }
 .visit-origin select { width: 100%; min-width: 0; text-overflow: ellipsis; }

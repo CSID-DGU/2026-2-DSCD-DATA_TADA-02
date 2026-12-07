@@ -223,6 +223,17 @@ class Distribution(BaseModel):
     time: list[DistributionBin]
 
 
+class SalesDayType(BaseModel):
+    days: int
+    sales_share_pct: float | None
+    average_payment_krw: float | None
+
+
+class SalesByDayType(BaseModel):
+    weekday: SalesDayType
+    weekend: SalesDayType
+
+
 class DetailResponse(BaseModel):
     meta: Metadata
     area: Area
@@ -232,6 +243,7 @@ class DetailResponse(BaseModel):
     demand: dict[str, Distribution]
     rentals: list[Rental]
     stores: list[Store]
+    sales_by_day_type: SalesByDayType | None = None
     boundary: dict | None = None
     missing_reason: str | None = None
 

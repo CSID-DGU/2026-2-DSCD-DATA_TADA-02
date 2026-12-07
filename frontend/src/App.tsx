@@ -234,7 +234,9 @@ export default function App() {
         onOpen={rental => go({ view: 'visit', rental: rental.id })}
         onBack={() => go(reportArea ? { view: 'report', section: 'rent' } : { view: 'pick' })} />}
       {view === 'visit' && <RentalVisit key={`${visitScope}:${route.rental}:${route.concerns.join(',')}`} rental={savedRentals.find(rental => rental.id === route.rental)}
-        areas={byArea} quarter={quarter} concerns={route.concerns} onBack={() => go({ view: 'visits' })}
+        areas={byArea} quarter={quarter} concerns={route.concerns}
+        market={market?.meta.quarter === quarter ? marketByCode : undefined} marketPending={!market && !marketError}
+        onBack={() => go({ view: 'visits' })}
         onReport={code => go({ view: 'report', code, section: 'rent' })} />}
     </main>
     <footer className="site-footer">서울시 상권분석서비스 {quarterLabel(quarter)} 통계, 팀 기준 매출 예측, 수집한 공개 임대 광고와 카페 자료</footer>
