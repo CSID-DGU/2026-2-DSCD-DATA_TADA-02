@@ -179,18 +179,12 @@ export default function CafeReport({ area, areas, concerns, openSection, quarter
         <p>{observations.length ? `전년 같은 분기 대비 ${observations.join(', ')}로 집계됐어요.`
           : '전년과 비교할 수 있는 지표가 아직 없어요.'}</p>
       } />
-    {!aiEnabled && <small>상권 종합 상태는 전체 분기 매출과 카페 수의 전년 동분기 대비 증감으로 분류해요.</small>}
   </div>;
   const contents: Record<ReportSection, ReactNode> | null = detail ? {
     overview: <>
       {aiEnabled && overviewSummary}
-      <div className="report-overview-status">
-        <span>상권 종합 상태</span><strong>{current?.competition_type ?? '자료 부족'}</strong>
-      </div>
       <Stats items={changes.map(([label, value]) => [label + ' 변화율', percent(value), '전년 동분기 대비'])} />
-      {aiEnabled
-        ? <p className="report-data-note">상권 종합 상태는 전체 분기 매출과 카페 수의 전년 동분기 대비 증감으로 분류해요.</p>
-        : overviewSummary}
+      {!aiEnabled && overviewSummary}
     </>,
     sales: <Sales detail={detail} city={city.sales} market={market} />,
     demand: <Demand detail={detail} city={city.demand} />,

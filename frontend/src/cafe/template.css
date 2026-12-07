@@ -2331,24 +2331,6 @@ th.active-col .sort-btn b {
   white-space: nowrap;
 }
 
-.report-overview-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
-  margin: 10px 0 14px;
-}
-
-.report-overview-status span {
-  color: var(--blue-600);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.report-overview-status strong {
-  font-size: 20px;
-}
-
 .report-overview-summary {
   padding: 16px 18px;
   border: 1px solid #9cc4ff;
